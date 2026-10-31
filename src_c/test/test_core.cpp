@@ -4,9 +4,23 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <limits>
 using namespace proto;
 
 void settingsTests(){
+  SpeakSettings audio;assert(audio.valid());
+  for(int i=0;i<SpeakParamCount;i++){
+    auto invalid=audio;invalid.values[i]=-1;assert(!invalid.valid());
+    invalid.values[i]=std::numeric_limits<float>::infinity();assert(!invalid.valid());
+    invalid.values[i]=std::numeric_limits<float>::quiet_NaN();assert(!invalid.valid());
+  }
+  auto invalid=audio;invalid[SpeakFloor]=invalid[SpeakFull];assert(!invalid.valid());
+  invalid=audio;invalid[SpeakActivation]=13;assert(!invalid.valid());
+  invalid=audio;invalid[SpeakActivation]=2;assert(!invalid.valid());
+  invalid=audio;invalid[SpeakStretch]=12.5f;assert(!invalid.valid());
+  invalid=audio;invalid[SpeakSmooth]=0;assert(!invalid.valid());
+  audio[SpeakStretch]=0;audio[SpeakHold]=0;assert(audio.valid());
+
   Settings s;s.brightness=4;s.fan=2;s.font=1;s.set(SmoothSpeak,true);
   auto bytes=s.encode();Settings restored;
   assert(restored.import(bytes.data(),bytes.size()));assert(restored.encode()==bytes);
@@ -22,12 +36,17 @@ void inputTests(){
   uint8_t packet[]={0x78,0x56,0x34,0x12,1,0,1,1};Input i;
   assert(decode(packet,8,i)&&i.counter==0x12345678&&i.up&&!i.down&&i.ok&&i.back);
   assert(decode(packet,7,i)&&!i.back);assert(!decode(packet,6,i));assert(!decode(packet,9,i));
-  Menu m;assert(m.screen==Screen::Main);m.action(Action::Up);assert(m.selected[0]==2);
+  Menu m;assert(m.screen==Screen::Main);m.action(Action::Up);assert(m.selected[0]==3);
   m.action(Action::Down);assert(m.selected[0]==0);m.action(Action::Ok);assert(m.screen==Screen::Emotes);
   m.action(Action::Ok);assert(m.activeEmote()==0);m.action(Action::Ok);assert(m.activeEmote()==0);
   m.action(Action::Down);assert(m.screen==Screen::Emotes&&m.activeEmote()==-1);
   m.action(Action::Back);m.action(Action::Down);m.action(Action::Ok);
   assert(m.screen==Screen::Settings);assert(m.action(Action::Ok)==0);
+  m.action(Action::Back);m.action(Action::Down);m.action(Action::Ok);
+  assert(m.screen==Screen::Speak&&std::string(m.screenName())=="speak_settings");
+  assert(m.activeEmote()==-1);m.action(Action::Back);assert(m.screen==Screen::Main);
+  m.action(Action::Down);m.action(Action::Ok);assert(m.screen==Screen::Debug);
+  m.action(Action::Back);assert(m.screen==Screen::Main);
 }
 void boopTests(){
   BoopTracker t;
@@ -58,41 +77,45 @@ void boopTests(){
 }
 void faceTests(){
   Settings s;s.set(Blink,false);Face f;Sample v;
-  v.micValid=true;v.mic=5;f.update(s,-1,v,225,0,1);
-  assert(f.regions[2].shown()==Asset::Speak&&f.speakLevel==1);
-  v.mic=3;f.update(s,-1,v,225,199,1);assert(f.regions[2].active);
-  f.update(s,-1,v,225,200,1);assert(!f.regions[2].active);
-  v.mic=5;f.update(s,-1,v,225,250,1);v.mic=4;f.update(s,-1,v,225,400,1);
-  assert(f.speakUntil==600);v.mic=3;f.update(s,-1,v,225,600,1);assert(!f.regions[2].active);
-  // Menu priority and optional mouth override.
-  v.mic=5;f.update(s,15,v,225,650,1);assert(f.regions[2].shown()==Asset::SadMouth);
-  s.set(SpeakOverride,true);f.update(s,15,v,225,700,1);assert(f.regions[2].shown()==Asset::Speak);
-  f.update(s,10,v,225,750,1);assert(f.regions[3].shown()==Asset::Clock);
-  assert(f.requests[2].asset==Asset::None);
-  // Question owns the entire canvas even with Speak Override enabled.
-  f.update(s,4,v,225,775,1);assert(f.regions[3].shown()==Asset::QuestionFull);
-  assert(f.requests[0].asset==Asset::None&&f.requests[2].asset==Asset::None);
-  // Fullscreen sleep blocks microphone/boop; leaving restores the face.
-  f.update(s,1,v,225,800,1);assert(f.regions[3].shown()==Asset::Night);
-  assert(f.requests[2].asset==Asset::None);
-  f.update(s,3,v,225,850,1);assert(!f.regions[3].active);
+  v.micValid=true;v.mic=12;f.update(s,-1,v,225,0,1);
+  assert(f.regions[2].shown()==Asset::Mouth&&f.speakLevel==1);
+  v.mic=7.5f;f.update(s,-1,v,225,50,1);assert(f.speakLevel==.5f);
+  v.mic=0;f.update(s,-1,v,225,100,1);assert(f.speakLevel==0);
+  v.mic=12;f.update(s,15,v,225,150,1);
+  assert(f.regions[2].shown()==Asset::SadMouth&&f.speakTarget==0);
+  s.set(SpeakOverride,true);f.update(s,15,v,225,200,1);
+  assert(f.regions[2].shown()==Asset::SadMouth&&f.speakLevel==1);
+  f.update(s,6,v,225,250,1);assert(f.regions[2].shown()==Asset::Blep&&f.speakLevel==1);
+  f.update(s,16,v,225,300,1);assert(f.regions[2].shown()==Asset::W&&f.speakLevel==1);
+  f.update(s,12,v,225,350,1);assert(f.regions[2].shown()==Asset::Flat);
+  for(int fullscreen:{1,2,4,5,9,10,17}){
+    f.update(s,fullscreen,v,225,400+fullscreen*50,1);
+    assert(f.regions[3].active&&f.speakLevel==0&&f.speakTarget==0);
+  }
+  f.update(s,3,v,225,1400,1);f.update(s,3,v,225,1450,1);
   assert(f.regions[0].shown()==Asset::Angry);
   for(int i=0;i<3;i++)assert(f.regions[i].red);
-  f.update(s,3,v,225,900,1);
-  for(int i=0;i<3;i++)assert(f.regions[i].red);
-  f.update(s,8,v,225,950,1);assert(f.regions[0].shown()==Asset::Annoyed);
+  f.update(s,8,v,225,1500,1);
   for(int i=0;i<3;i++)assert(!f.regions[i].red);
-  f.update(s,8,v,225,1000,1);
-  for(int i=0;i<3;i++)assert(!f.regions[i].red);
-  assert(f.regions[2].shown()==Asset::Speak); // Same mouth override, standard color.
-  s.set(SpeakOverride,false);f.update(s,8,v,225,1050,1);
   assert(f.regions[2].shown()==Asset::SadMouth);
-  f.update(s,2,v,225,1100,1);assert(f.regions[3].shown()==Asset::Danger);
-  assert(f.requests[0].asset==Asset::None&&f.requests[2].asset==Asset::None);
+  v.micValid=false;f.update(s,8,v,225,1550,1);assert(f.speakTarget==0);
+  v.micValid=true;s.set(Mic,false);f.update(s,8,v,225,1600,1);assert(f.speakTarget==0);
+  s.set(Mic,true);
   Menu em;em.screen=Screen::Emotes;em.selected[1]=17;
   assert(em.count()==19);em.action(Action::Ok);assert(em.activeEmote()==17);
   em.action(Action::Back);em.action(Action::Down);em.action(Action::Ok);
   assert(em.screen==Screen::Main);
+  // Custom sensitivity, gain, hold and smoothing are applied to the live model.
+  f=Face{};s.speak[SpeakGain]=2;s.speak[SpeakActivation]=4;
+  s.speak[SpeakFloor]=2;s.speak[SpeakFull]=10;s.speak[SpeakHold]=500;
+  v.mic=3;f.update(s,-1,v,225,1700,1);assert(f.speakLevel==.5f);
+  v.mic=5;f.update(s,-1,v,225,1750,1);assert(f.speakLevel==1);
+  v.mic=1.5f;f.update(s,-1,v,225,2000,1);assert(f.speaking&&f.speakLevel==.125f);
+  f.update(s,-1,v,225,2250,1);assert(!f.speaking&&f.speakLevel==0);
+  s.speak[SpeakHold]=0;v.mic=5;f.update(s,-1,v,225,2300,1);assert(f.speakLevel==1);
+  s.speak[SpeakSmooth]=400;s.set(SmoothSpeak,true);f=Face{};
+  f.update(s,-1,v,225,2400,1);f.animate(s,2500);assert(f.speakLevel==.25f);
+  s.speak=SpeakSettings{};s.set(SmoothSpeak,false);
   // Blink only counts eligible ticks, and boop prevents blink.
   f=Face{};v={};s.set(Blink,true);
   for(int tick=0;tick<124;tick++)f.update(s,-1,v,225,tick*50,1);
@@ -108,16 +131,29 @@ void faceTests(){
   v.proximity=0;f.update(s,5,v,225,3550,123);v.proximity=226;f.update(s,5,v,225,3600,123);assert(f.slots.status.spinning&&f.slots.status.spinId==2);
   f.update(s,-1,v,225,3650,123);assert(!f.slots.status.spinning&&!f.slots.boopLatched);
   // Smooth Speak turns around from the current level, not from an endpoint.
-  f=Face{};s.set(SmoothSpeak,true);v={};v.micValid=true;v.mic=5;
+  f=Face{};s.set(SmoothSpeak,true);v={};v.micValid=true;v.mic=12;
   f.update(s,-1,v,225,0,1);assert(f.speakLevel==0);
   f.update(s,-1,v,225,100,1);assert(std::abs(f.speakLevel-.5f)<1e-6);
   v.mic=0;f.update(s,-1,v,225,300,1);assert(f.speakLevel==0);
-  v.mic=5;f.update(s,-1,v,225,350,1);assert(std::abs(f.speakLevel-.25f)<1e-6);
+  v.mic=12;f.update(s,-1,v,225,350,1);assert(std::abs(f.speakLevel-.25f)<1e-6);
   // Monotonic wrap-around must not terminate a new microphone hold.
   f=Face{};s.set(SmoothSpeak,false);f.update(s,-1,v,225,0xfffffff0u,1);
-  v.mic=0;f.update(s,-1,v,225,30,1);assert(f.regions[2].active);
+  v.mic=4;f.update(s,-1,v,225,30,1);assert(f.speaking&&f.speakLevel>0&&f.regions[2].shown()==Asset::Mouth);
 }
 void graphicsMathTests(){
+  for(auto bounds:{std::pair<int,int>{8,14},{10,12},{6,15}}){
+    int top=bounds.first,bottom=bounds.second;
+    for(int growth=0;growth<=12;growth++){
+      assert(stretchedMouthRow(top-growth,top,bottom,growth)==top);
+      assert(stretchedMouthRow(bottom,top,bottom,growth)==bottom);
+      int last=top;
+      for(int row=top-growth;row<=bottom;row++){
+        int source=stretchedMouthRow(row,top,bottom,growth);
+        assert(source>=last&&source>=top&&source<=bottom);last=source;
+        if(!growth)assert(source==row);
+      }
+    }
+  }
   assert(sadTearY(0,0)==8&&sadTearY(0,1)==-1);
   assert(sadTearY(999,1)==-1&&sadTearY(1000,1)==5);
   assert(sadTearY(800,0)>sadTearY(0,0));
@@ -228,7 +264,7 @@ void snapshotTests(){
   assert(!timer.due(20));assert(timer.due(40));
 }
 void independentAnimationTests(){
-  Face f;Settings s;s.set(SmoothSpeak,true);Sample sample;sample.micValid=true;sample.mic=5;
+  Face f;Settings s;s.set(SmoothSpeak,true);Sample sample;sample.micValid=true;sample.mic=12;
   f.update(s,-1,sample,225,0,1);
   int blink=f.blinkTicks;uint32_t hold=f.speakUntil;
   for(uint32_t now=10;now<=100;now+=10)f.animate(s,now);
@@ -240,7 +276,7 @@ void independentAnimationTests(){
   f.update(s,-1,animationSample(input,300),225,300,1);
   float level=f.speakLevel;
   f.animate(s,350);assert(f.speakLevel<level);
-  f.animate(s,550);assert(f.speakLevel==0&&!f.regions[2].active);
+  f.animate(s,550);assert(f.speakLevel==0&&f.regions[2].shown()==Asset::Mouth);
   // Reels animate between sensor ticks without retriggering the spin.
   f=Face{};sample={};sample.proxValid=true;sample.proximity=230;
   f.update(s,5,sample,225,0,1);float slot=f.slots.position[0];

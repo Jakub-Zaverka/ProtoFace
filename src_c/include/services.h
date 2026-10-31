@@ -14,6 +14,7 @@ struct Config {
   String get(const char* key,const char* fallback="")const;
   void load(Settings&);
   void save(const Settings&);
+  bool saveSpeak(const SpeakSettings&);
 };
 class Sensors {
   Adafruit_ADS1115 ads;

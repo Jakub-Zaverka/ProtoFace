@@ -95,8 +95,6 @@ bool Graphics::begin(const Settings& s){
   auto status=matrix->begin();if(status!=PROTOMATTER_OK){assets.error="Protomatter begin failed: "+String(int(status));matrix.reset();return false;}
   dynamicCanvas.reset(new GFXcanvas16(64,32));reelCanvas.reset(new GFXcanvas16(17,22));
   if(!dynamicCanvas->getBuffer()||!reelCanvas->getBuffer()){assets.error="Cannot allocate dynamic canvases";matrix.reset();return false;}
-  speak=assets.morph(Asset::Mouth,Asset::Speak,64,16);
-  if(!speak.morph){assets.error="Missing/invalid mandatory mouth--mouth_speak.mph";matrix.reset();return false;}
   for(int a=1;a<=int(Asset::UwuFull);a++)if(!assets.image(Asset(a))){matrix.reset();return false;}
   for(int i=0;i<256;i++){int p=i,r,g,b;
     if(p<85){r=255-p*3;g=p*3;b=0;}else if(p<170){p-=85;r=0;g=255-p*3;b=p*3;}
@@ -106,7 +104,7 @@ bool Graphics::begin(const Settings& s){
     layers[i].bitmap.height=i==3?32:16;layers[i].bitmap.pixels.resize(layers[i].bitmap.width*layers[i].bitmap.height);}
   x={{1,32,0,0}};y={{0,0,16,0}};phase=cadence=0;menuTransition={};menuMoves.clear();force=true;return true;
 }
-void Graphics::end(){if(matrix){matrix->fillScreen(0);matrix->show();matrix.reset();}dynamicCanvas.reset();reelCanvas.reset();speak={};for(auto& l:layers)l=Layer{};assets.clear();}
+void Graphics::end(){if(matrix){matrix->fillScreen(0);matrix->show();matrix.reset();}dynamicCanvas.reset();reelCanvas.reset();for(auto& l:layers)l=Layer{};assets.clear();}
 void Graphics::motion(const Sample& v,bool enabled,bool fullscreen){
   if(!enabled||fullscreen||!v.motionValid)return;
   if(std::abs(v.dx)>1||std::abs(v.dy)>1||std::abs(v.dz)>1){
@@ -250,7 +248,6 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
     Asset a=face.regions[i].shown();bool red=face.regions[i].red;
     bool changed=updateLayer(i,a,red,!menuTransition.active&&(settings.get(SmoothTransitions)||(i==2&&settings.get(SmoothSpeak)&&
       (a==Asset::Speak||layers[i].shown==Asset::Speak))),now);
-    if(i==2&&face.speakManaged){layers[i].morph={};sparse(layers[i],speak,int(face.speakLevel*6+.5f));}
     if(a==Asset::Clock&&(changed||lastClock!=clock.c_str())){
       dynamic(layers[i],a,face,clock,now);lastClock=clock.c_str();
     }
@@ -273,12 +270,24 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
     const auto& panel=Panels[side];
     int sourceX=idx==0?31:0;int baseX=whole?0:x[idx],baseY=whole?0:y[idx];
     if(!whole&&!panel.mirrorFaceX)baseX=sourceX+x[idx]-(PanelWidth-sourceX-w);
-    for(int yy=0;yy<h;yy++)for(int xx=0;xx<w;xx++){
+    int top=0,bottom=h-1,growth=0;
+    if(idx==2&&!whole&&face.speakLevel>0){
+      top=h;bottom=-1;
+      for(int row=0;row<h;row++)for(int col=0;col<w;col++)if(l.bitmap.pixels[row*w+col]){
+        top=std::min(top,row);bottom=std::max(bottom,row);
+      }
+      if(bottom>=top)growth=std::min(int(settings.speak[SpeakStretch]),int(face.speakLevel*settings.speak[SpeakStretch]+.5f));
+      else{top=0;bottom=h-1;}
+    }
+    for(int yy=-growth;yy<h;yy++)for(int xx=0;xx<w;xx++){
+      int sourceY=stretchedMouthRow(yy,top,bottom,growth);
+      if(sourceY<0||sourceY>=h)continue;
       int localX=panel.pixelX(xx,w,whole);
       int destX=panel.offsetX+baseX+localX,destY=baseY+yy;
       // Independent physical viewports: motion must not spill onto the other side.
       if(!panel.contains(destX,destY))continue;
-      uint16_t color=l.bitmap.pixels[yy*w+xx];
+      uint16_t color=l.bitmap.pixels[sourceY*w+xx];
+      if(idx==2&&yy<0&&!color)continue;
       if(color){if(l.red)color=panelColor(255,0,0,assets.brightness);
         else if(rainbow&&l.shown!=Asset::Danger)color=wheel[(localX*10+yy*16+phase*8)&255];}
       frame[destY*128+destX]=scalePanelColor(color,Brightness[settings.brightness]);

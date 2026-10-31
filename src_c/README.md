@@ -424,3 +424,13 @@ Barvy pouzivaji standardni RGB565; drivejsi G/B swap menil zlutou na fialovou. S
 Smooth Transitions nyni doplnuje 200ms presun pixelu celeho skutecne zobrazeneho snimku pri kazde zmene menu emote, vcetne navratu na vychozi oblicej. Pokryva Angry, Annoyed, Question, Danger, Sleep, Name, Clock, Slots a UwU Full i kombinace mezi nimi. Pri preruseni vychazi z aktualniho zobrazeneho snimku. Dynamicke animace bezi dal. Puvodni MPH morphy zustavaji; nove fullscreen prechody nevyzaduji dalsi filesystem assety. Pixely se paruji s nejblizsim volnym cilem stejne jako v MPH generatoru, kazdy panel samostatne; neparove body postupne zhasnou/rozsviti se. Pohybove zaznamy vznikaji jednou pri prepnuti v RAM, takze funguji i pro aktualni hodiny a hvezdy. Vypnutim Smooth Transitions se presun vypne.
 
 Sad zachovava puvodni oko; staticka slza se pri kresleni nahradi dvema modrymi kapkami stekajicimi shora dolu. Druha je blize nosu a zacina o 1 s pozdeji. Cyklus trva 2,4 s (1,6 s pohyb, 0,8 s pauza); pri novem vyberu Sad zacina znovu. Zdrojove BMP/MPH zustavaji kompatibilni.
+
+### Speak podle hlasitosti
+
+Mikrofon zachovava mouth aktualniho emote a zvetsuje jeho vysku smerem nahoru (az o 12 px), se spodnim okrajem na miste a stejnou sirkou/barvou. Vstupni hranice zustava 5; amplituda 3..12 se mapuje na 0..100 % otevreni. Smooth Speak vyhlazuje pohyb v case 200 ms. Pro menu emotes se pouziva existujici Speak Override. Fullscreen nereaguje na mikrofon. Univerzalni mouth_speak uz mikrofon nenahrazuje; Open eye nadale ma svuj explicitni mouth_speak obrazek. Fyzickou citlivost je nutne overit na mikrofonu.
+
+### Webove nastaveni citlivosti
+
+Na hlavni strance je formular Citlivost Speak: prah aktivace, hranice sumu, plne otevreni, zesileni, podrzeni reci (ms), vyhlazeni (ms) a maximalni protazeni (px). Ukazuje take aktualni hlasitost pred/po zesileni. Tlacitko Ulozit a pouzit overi rozsahy, ulozi vsechny hodnoty do NVS a ihned je preda animaci; preziji restart. Vychozi hodnoty pouze vyplni formular, je treba je ulozit. API GET/POST /api/speak; POST prijima vsech sedm poli jako formular a chybne hodnoty vraci s HTTP 400. Firmware pouziva C++ stranku data/static/portal.html; puvodni referencni index.html zustava pro synchronizaci nezmeneny. Pro zobrazeni noveho formulare je nutne nahrat i filesystem (uploadfs).
+
+Nastaveni citlivosti se otevre vlastni polozkou Speak v hlavnim menu (Emotes, Settings, Speak, Debug). Web zobrazi formular pouze na teto obrazovce; OLED zobrazuje souhrn a odkaz na upravu pres web. Nahrani vcetne webu: `./deploy_portal_c.ps1` bez `-FirmwareOnly`.

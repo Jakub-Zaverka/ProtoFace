@@ -35,7 +35,6 @@ class Graphics {
     bool red=false;
   };
   std::array<Layer,4> layers;
-  MorphRef speak;
   uint16_t wheel[256]{};
   std::array<int,4> x{{1,32,0,0}},y{{0,0,16,0}};
   std::array<uint16_t,4096> previous{};

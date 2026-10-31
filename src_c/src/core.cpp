@@ -3,6 +3,16 @@
 #include <cmath>
 #include <cstring>
 namespace proto {
+bool SpeakSettings::valid()const{
+  const float low[]={0,0,.01f,.1f,0,10,0};
+  const float high[]={1000,1000,1000,20,2000,2000,16};
+  for(int i=0;i<SpeakParamCount;i++){
+    float v=values[i];if(!std::isfinite(v)||v<low[i]||v>high[i])return false;
+    if(i>=SpeakHold&&v!=std::floor(v))return false;
+  }
+  return values[SpeakFull]>values[SpeakFloor]&&values[SpeakActivation]>=values[SpeakFloor]&&
+         values[SpeakActivation]<=values[SpeakFull];
+}
 bool Settings::import(const uint8_t* b,size_t n) {
   if(n<5) return false;
   size_t flagBytes=0;
@@ -56,10 +66,10 @@ bool decode(const uint8_t* d,size_t n,Input& out) {
   out.up=d[4];out.down=d[5];out.ok=d[6];out.back=n==8&&d[7];return true;
 }
 int Menu::list()const{return screen==Screen::Main?0:screen==Screen::Emotes?1:screen==Screen::Settings?2:-1;}
-int Menu::count()const{int l=list();return l==0?3:l==1?EmoteCount:l==2?SettingCount:0;}
+int Menu::count()const{int l=list();return l==0?int(sizeof(MainItems)/sizeof(MainItems[0])):l==1?EmoteCount:l==2?SettingCount:0;}
 const char* Menu::item(int i)const{int l=list();return l==0?MainItems[i]:l==1?EmoteItems[i]:SettingItems[i];}
 const char* Menu::screenName()const{
-  static const char* names[]={"main_menu","main_screen","emotes_menu","emote_detail","settings_menu","debug_menu"};
+  static const char* names[]={"main_menu","main_screen","emotes_menu","emote_detail","settings_menu","debug_menu","speak_settings"};
   return names[int(screen)];
 }
 int Menu::action(Action a) {
@@ -70,7 +80,7 @@ int Menu::action(Action a) {
   if(a==Action::Up)i=(i+count()-1)%count();
   if(a==Action::Down)i=(i+1)%count();
   if(a!=Action::Ok)return -1;
-  if(l==0){screen=i==0?Screen::Emotes:i==1?Screen::Settings:Screen::Debug;}
+  if(l==0){screen=i==0?Screen::Emotes:i==1?Screen::Settings:i==2?Screen::Speak:Screen::Debug;}
   else if(l==1){if(i==EmoteCount-1)screen=Screen::Main;else{emote=i;screen=Screen::Detail;}}
   else if(i==BackSetting)screen=Screen::Main;
   else return i;
@@ -132,11 +142,15 @@ void Face::update(const Settings& s,int menu,const Sample& v,int threshold,uint3
     case 17:req(3,Asset::UwuFull);break;
   }
   bool whole=regions[3].active||requests[3].asset!=Asset::None;
-  if((menu<0||s.get(SpeakOverride))&&v.micValid&&!whole){
-    if(v.mic>=5||(v.mic>3&&speaking&&before(now,speakUntil))){speakUntil=now+200;speaking=true;}
-    if(speaking&&before(now,speakUntil))req(2,Asset::Speak,6,menu==3);
-  }
-  if(speaking&&!before(now,speakUntil))speaking=false;
+  bool micAllowed=(menu<0||s.get(SpeakOverride))&&s.get(Mic)&&v.micValid&&!whole;
+  float volume=v.mic*s.speak[SpeakGain];
+  if(micAllowed&&volume>=s.speak[SpeakActivation]){speaking=true;speakUntil=now+uint32_t(s.speak[SpeakHold]);}
+  speaking=micAllowed&&(volume>=s.speak[SpeakActivation]||before(now,speakUntil));
+  // Keep the selected mouth; microphone controls geometry, never the asset.
+  speakTarget=micAllowed&&speaking?std::max(0.f,std::min(1.f,(volume-s.speak[SpeakFloor])/(s.speak[SpeakFull]-s.speak[SpeakFloor]))):0.f;
+  if(!speakManaged){lastSpeak=now;speakManaged=true;}
+  if(whole){speakLevel=speakTarget=0;}
+  animate(s,now);
   if(menu<0&&v.proxValid&&!whole&&v.proximity>threshold)req(0,Asset::Open,5);
   if(s.get(Blink)&&menu<0&&!whole&&requests[0].asset==Asset::None){
     if(!regions[0].active){if(++blinkTicks>=125){req(0,Asset::Blink,16);blinkTicks=0;}}
@@ -144,35 +158,19 @@ void Face::update(const Settings& s,int menu,const Sample& v,int threshold,uint3
   }
   bool started=false;
   for(int i=0;i<4;i++){
-    // Dedicated speak controller bypasses frame-count region duration.
-    if(i==2&&(requests[i].asset==Asset::None||requests[i].asset==Asset::Speak)&&
-       (speakManaged||regions[i].current==Asset::None||regions[i].current==Asset::Speak)&&!regions[i].transitioning){
-      if(!speakManaged){speakLevel=regions[i].active?1:0;lastSpeak=now;speakManaged=true;}
-      float target=requests[i].asset==Asset::Speak?1.f:0.f;
-      bool start=target&&regions[i].current!=Asset::Speak;
-      speakTarget=target;
-      animate(s,now);
-      regions[i].active=target||speakLevel>0;regions[i].current=regions[i].active?Asset::Speak:Asset::None;
-      regions[i].red=requests[i].red;regions[i].elapsed=0;regions[i].duration=requests[i].duration;
-      started|=start;
-    }else{
-      if(i==2)speakManaged=false;
-      bool smooth=s.get(SmoothTransitions)||(i==2&&s.get(SmoothSpeak)&&
-        (requests[i].asset==Asset::Speak||regions[i].current==Asset::Speak));
-      started|=regions[i].update(requests[i],now,smooth,probe,context,i<2?32:64,i==3?32:16);
-    }
+    started|=regions[i].update(requests[i],now,s.get(SmoothTransitions),probe,context,
+                               i<2?32:64,i==3?32:16);
   }
   if((started&&regions[0].current!=Asset::Blink)||menu>=0)blinkTicks=0;
 }
 void Face::animate(const Settings& s,uint32_t now){
   slots.advance(now);
   if(!speakManaged)return;
-  float delta=uint32_t(now-lastSpeak)/200.f;lastSpeak=now;
+  float delta=uint32_t(now-lastSpeak)/s.speak[SpeakSmooth];lastSpeak=now;
   if(s.get(SmoothSpeak)||s.get(SmoothTransitions))
     speakLevel=speakTarget>speakLevel?std::min(speakTarget,speakLevel+delta):std::max(speakTarget,speakLevel-delta);
   else speakLevel=speakTarget;
-  regions[2].active=speakTarget||speakLevel>0;
-  regions[2].current=regions[2].active?Asset::Speak:Asset::None;
+
 }
 uint16_t blendPanelColor(uint16_t from,uint16_t to,uint32_t elapsed){
   if(!elapsed)return from;
@@ -184,6 +182,11 @@ uint16_t blendPanelColor(uint16_t from,uint16_t to,uint32_t elapsed){
   auto neutral=[](uint16_t c){return ((c>>11)&31)==(c&31)&&((c>>6)&31)==(c&31);};
   if(neutral(from)&&neutral(to))g=(r<<1)|(r>>4);
   return uint16_t((r<<11)|(g<<5)|b);
+}
+int stretchedMouthRow(int row,int top,int bottom,int growth){
+  if(growth>0&&row>=top-growth&&row<=bottom)
+    return top+(row-(top-growth))*(bottom-top+1)/(bottom-top+1+growth);
+  return row;
 }
 int sadTearY(uint32_t elapsed,int tear){
   uint32_t delay=tear?1000:0;

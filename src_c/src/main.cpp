@@ -12,6 +12,8 @@
 #include <freertos/queue.h>
 #include <freertos/task.h>
 #include <deque>
+#include <cmath>
+#include <cstdlib>
 
 using namespace proto;
 namespace {
@@ -198,9 +200,37 @@ void replyMenu(){
   JsonDocument doc;oled.snapshot(doc,menu,settings,clockText(),debug);web.send(200,"application/json",json(doc));
 }
 void routeAction(Action a){action(a);replyMenu();}
+void replySpeak(){
+  JsonDocument doc;doc["ok"]=true;
+  for(int i=0;i<SpeakParamCount;i++)doc["values"][SpeakKeys[i]]=settings.speak.values[i];
+  doc["mic_raw"]=samples.micValid? samples.mic:0;
+  doc["mic_valid"]=samples.micValid;
+  doc["mic_scaled"]=samples.mic*settings.speak[SpeakGain];
+  doc["mic_enabled"]=settings.get(Mic);doc["speak_override"]=settings.get(SpeakOverride);
+  web.sendHeader("Cache-Control","no-store");web.send(200,"application/json",json(doc));
+}
 void setupRoutes(){
-  web.on("/",HTTP_GET,[]{File f=LittleFS.open("/static/index.html","r");if(f)web.streamFile(f,"text/html");
+  web.on("/",HTTP_GET,[]{File f=LittleFS.open("/static/portal.html","r");if(f)web.streamFile(f,"text/html");
     else web.send(200,"text/html","<!doctype html><h1>Menu UI unavailable</h1><p>Missing /static/index.html</p>");});
+  web.on("/api/speak",HTTP_GET,replySpeak);
+  web.on("/api/speak",HTTP_POST,[]{
+    SpeakSettings candidate=settings.speak;
+    for(int i=0;i<SpeakParamCount;i++){
+      String text=web.arg(SpeakKeys[i]);text.trim();char* end=nullptr;
+      float value=strtof(text.c_str(),&end);
+      if(!web.hasArg(SpeakKeys[i])||text.isEmpty()||!end||*end||!std::isfinite(value)){
+        web.send(400,"application/json","{\"ok\":false,\"error\":\"Vyplnte vsechna pole platnymi cisly.\"}");return;
+      }
+      candidate.values[i]=value;
+    }
+    if(!candidate.valid()){
+      web.send(400,"application/json","{\"ok\":false,\"error\":\"Zkontrolujte rozsahy: sum <= aktivace <= plne otevreni; plne otevreni musi byt vetsi nez sum.\"}");return;
+    }
+    if(!config.saveSpeak(candidate)){
+      web.send(500,"application/json","{\"ok\":false,\"error\":\"Nastaveni se nepodarilo ulozit.\"}");return;
+    }
+    settings.speak=candidate;animation.publish(animationInput());replySpeak();
+  });
   web.on("/menu",HTTP_GET,replyMenu);web.on("/api/menu",HTTP_GET,replyMenu);
   web.on("/up",HTTP_GET,[]{routeAction(Action::Up);});
   web.on("/down",HTTP_GET,[]{routeAction(Action::Down);});

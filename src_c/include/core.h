@@ -28,7 +28,16 @@ inline constexpr const char* FlagKeys[] = {"ACCELEROMETER_ON", "MIC_ON",
   "APDS_ON", "WIFI_ON", "VERBOSE", "BLINK_ON", "DISPLAY_ON",
   "BOOP_RAINBOW_ON", "RAINBOW_OVERRIDE_ON", "WIFI_CONNECT_ON",
   "WIFI_BROADCAST_ON", "SMOOTH_TRANSITIONS_ON", "SMOOTH_SPEAK_ON", "SPEAK_OVERRIDE_ON"};
+enum SpeakParam { SpeakActivation,SpeakFloor,SpeakFull,SpeakGain,SpeakHold,SpeakSmooth,SpeakStretch,SpeakParamCount };
+inline constexpr const char* SpeakKeys[]={"activation","floor","full","gain","hold_ms","smooth_ms","stretch_px"};
+struct SpeakSettings {
+  std::array<float,SpeakParamCount> values{{5,3,12,1,200,200,12}};
+  float operator[](SpeakParam key)const{return values[key];}
+  float& operator[](SpeakParam key){return values[key];}
+  bool valid()const;
+};
 struct Settings {
+  SpeakSettings speak;
   uint16_t flags=(1<<Accel)|(1<<Mic)|(1<<Boop)|(1<<Blink)|(1<<Display)|
     (1<<BoopRainbow)|(1<<WifiBroadcast)|(1<<Wifi);
   uint8_t brightness=2, font=0, fan=0;
@@ -70,8 +79,8 @@ class BoopTracker {
 enum class Action { Up, Down, Ok, Back };
 struct Input { uint32_t counter=0; bool up=false,down=false,ok=false,back=false; };
 bool decode(const uint8_t* data,size_t len,Input& out);
-enum class Screen { Main, MainScreen, Emotes, Detail, Settings, Debug };
-inline constexpr const char* MainItems[] = {"Emotes","Settings","Debug"};
+enum class Screen { Main, MainScreen, Emotes, Detail, Settings, Debug, Speak };
+inline constexpr const char* MainItems[] = {"Emotes","Settings","Speak","Debug"};
 inline constexpr const char* EmoteItems[] = {"Hearth","Sleep","Danger","Angry",
   "Question","Slots","Blep","Dead","Annoyed","Name","Clock","Cross",
   "Narrow","Open eye","OwO","Sad","UwU","UwU Full","Back"};
@@ -141,6 +150,7 @@ struct MenuTransition {
 uint16_t blendPanelColor(uint16_t from,uint16_t to,uint32_t elapsed);
 // Returns the tear tip row, or -1 during its initial delay / cycle pause.
 int sadTearY(uint32_t elapsed,int tear);
+int stretchedMouthRow(int row,int top,int bottom,int growth);
 struct PixelMove { uint8_t x,y,toX,toY; uint16_t color,toColor; };
 std::vector<PixelMove> buildPixelMoves(const uint16_t* from,const uint16_t* to,
                                      int width,int height,int panelWidth);

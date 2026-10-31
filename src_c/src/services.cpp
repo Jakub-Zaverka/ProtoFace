@@ -29,7 +29,18 @@ void Config::load(Settings& s){
   bool saved=false;
   if(prefs.begin("protoface",true)){
     uint8_t b[9];size_t n=prefs.getBytesLength("pfs");
-    if(n<=sizeof(b)&&n>=5){prefs.getBytes("pfs",b,n);saved=s.import(b,n);}prefs.end();
+    if(n<=sizeof(b)&&n>=5){prefs.getBytes("pfs",b,n);saved=s.import(b,n);}
+    JsonDocument doc;
+    if(!deserializeJson(doc,prefs.getString("speak",""))){
+      SpeakSettings candidate;
+      bool complete=true;
+      for(int i=0;i<SpeakParamCount;i++){
+        if(!doc[SpeakKeys[i]].is<float>()){complete=false;break;}
+        candidate.values[i]=doc[SpeakKeys[i]].as<float>();
+      }
+      if(complete&&candidate.valid())s.speak=candidate;
+    }
+    prefs.end();
   }
   // Optional one-time export from CircuitPython NVM. Never overwrite a newer NVS record.
   if(!saved){File legacy=LittleFS.open("/runtime.pfs","r");uint8_t b[9];
@@ -39,6 +50,13 @@ void Config::load(Settings& s){
 void Config::save(const Settings& s){Preferences prefs;if(prefs.begin("protoface",false)){
   auto bytes=s.encode();if(prefs.putBytes("pfs",bytes.data(),bytes.size())!=bytes.size())Serial.println("NVS write failed");prefs.end();
 }else Serial.println("NVS unavailable");}
+bool Config::saveSpeak(const SpeakSettings& s){
+  if(!s.valid())return false;
+  JsonDocument doc;for(int i=0;i<SpeakParamCount;i++)doc[SpeakKeys[i]]=s.values[i];
+  String data;serializeJson(doc,data);Preferences prefs;
+  if(!prefs.begin("protoface",false))return false;
+  bool ok=prefs.putString("speak",data)==data.length();prefs.end();return ok;
+}
 namespace {
 bool ack(uint8_t a){Wire.beginTransmission(a);return Wire.endTransmission()==0;}
 float round2(float x){return std::round(x*100)/100;}
@@ -135,7 +153,7 @@ String Oled::settingText(int i,const Settings& s)const{
 void Oled::render(Menu& menu,const Settings& settings,const String& clock,const std::vector<String>& debug){
   if(!present)return;font(settings.font);
   bool slotDetail=menu.screen==Screen::Detail&&menu.emote==5;
-  if(slotDetail){scaleNum=scaleDen=1;}
+  if(slotDetail||menu.screen==Screen::Speak){scaleNum=scaleDen=1;}
   display.clearDisplay();
   int l=menu.list(),row=0,cw=charWidth(),lh=lineHeight();std::vector<String> lines;
   auto wrap=[&](String value){do{
@@ -167,6 +185,14 @@ void Oled::render(Menu& menu,const Settings& settings,const String& clock,const 
     }
     wrap("VYSLEDEK:");wrap(slotOutcomeName(slots.outcome));wrap("PREV/NEXT = BACK");
   }else if(menu.screen==Screen::Detail){wrap("Emote:");wrap(EmoteItems[menu.emote]);wrap("PREV/NEXT=BACK");}
+  else if(menu.screen==Screen::Speak){
+    wrap("Speak");wrap("Activation: "+String(settings.speak[SpeakActivation],2));
+    wrap("Noise: "+String(settings.speak[SpeakFloor],2));
+    wrap("Full: "+String(settings.speak[SpeakFull],2));
+    wrap("Gain: "+String(settings.speak[SpeakGain],2));
+    wrap("Stretch: "+String(int(settings.speak[SpeakStretch]))+" px");
+    wrap("Edit on web");wrap("PREV/NEXT=BACK");
+  }
   else if(menu.screen==Screen::Debug){wrap("Debug");for(auto line:debug){if(row*lh>=64)break;wrap(line);}}
   else{wrap("Main");wrap("PREV/NEXT=BACK");}
   text(clock,128-clock.length()*cw,0,clock.length()*cw);
