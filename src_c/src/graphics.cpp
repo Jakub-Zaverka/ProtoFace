@@ -219,9 +219,10 @@ void Graphics::dynamic(Layer& l,Asset a,const Face& face,const String& clock,uin
 }
 void Graphics::render(const Face& face,const Settings& settings,uint32_t now,const String& clock,bool logicalTick){
   if(!matrix)return;
-  bool rainbow=settings.get(RainbowOverride)||(settings.get(BoopRainbow)&&face.boopActive()&&!face.regions[3].active);
+  bool boopRainbow=settings.get(BoopRainbow)&&face.boopActive()&&!face.regions[3].active;
+  bool rainbow=settings.get(RainbowOverride)||boopRainbow;
   if(rainbow&&!lastRainbow)phase=cadence=0;
-  if(rainbow&&logicalTick&&++cadence>=3){cadence=0;++phase;}lastRainbow=rainbow;
+  if(rainbow&&logicalTick&&++cadence>=(boopRainbow?1:3)){cadence=0;++phase;}lastRainbow=rainbow;
   for(int i=0;i<4;i++){
     Asset a=face.regions[i].shown();bool red=face.regions[i].red;
     bool changed=updateLayer(i,a,red,settings.get(SmoothTransitions)||(i==2&&settings.get(SmoothSpeak)&&
