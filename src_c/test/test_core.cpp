@@ -8,6 +8,18 @@
 using namespace proto;
 
 void settingsTests(){
+  Settings effects;assert(effects.get(WhiskerWind)&&effects.get(NoseBreathing));
+  effects.set(WhiskerWind,false);effects.set(NoseBreathing,false);
+  auto disabled=effects.encode();Settings reloaded;
+  assert(disabled[3]=='5'&&reloaded.import(disabled.data(),disabled.size()));
+  assert(!reloaded.get(WhiskerWind)&&!reloaded.get(NoseBreathing));
+  effects.set(WhiskerWind,true);auto mixed=effects.encode();
+  assert(reloaded.import(mixed.data(),mixed.size()));
+  assert(reloaded.get(WhiskerWind)&&!reloaded.get(NoseBreathing));
+  disabled[3]='4';assert(reloaded.import(disabled.data(),disabled.size()));
+  assert(reloaded.get(WhiskerWind)&&reloaded.get(NoseBreathing));
+  assert(SettingFlags[14]==WhiskerWind&&SettingFlags[15]==NoseBreathing);
+
   SpeakSettings audio;assert(audio.valid());
   for(int i=0;i<SpeakParamCount;i++){
     auto invalid=audio;invalid.values[i]=-1;assert(!invalid.valid());
@@ -153,6 +165,20 @@ void faceTests(){
   v.mic=4;f.update(s,-1,v,225,30,1);assert(f.speaking&&f.speakLevel>0&&f.regions[2].shown()==Asset::Mouth);
 }
 void graphicsMathTests(){
+  assert(std::abs(noseBreathScale(0)-1.f)<1e-6);
+  assert(std::abs(noseBreathScale(2100)-1.18f)<1e-5);
+  assert(std::abs(noseBreathScale(4200)-1.f)<1e-6);
+  bool whiskersMove=false,staggered=false;
+  for(uint32_t now=0;now<8400;now+=10){
+    assert(noseBreathScale(now)>=1.f&&noseBreathScale(now)<=1.181f);
+    for(int strand=0;strand<3;strand++){
+      assert(whiskerOffset(12,strand,now)==0&&whiskerOffset(13,strand,now)==0);
+      int tip=whiskerOffset(25,strand,now);assert(tip>=-1&&tip<=1);
+      whiskersMove|=tip!=0;
+    }
+    staggered|=whiskerOffset(25,0,now)!=whiskerOffset(25,1,now);
+  }
+  assert(whiskersMove&&staggered);
   for(auto bounds:{std::pair<int,int>{8,14},{10,12},{6,15}}){
     int top=bounds.first,bottom=bounds.second;
     for(int growth=0;growth<=12;growth++){

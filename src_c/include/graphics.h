@@ -49,7 +49,7 @@ class Graphics {
   bool lastCelebrating=false;
   bool updateLayer(int,Asset,bool,bool,uint32_t);
   void sparse(Layer&,const MorphRef&,int);
-  void dynamic(Layer&,Asset,const Face&,const String&,uint32_t now);
+  void dynamic(Layer&,Asset,const Face&,const String&,uint32_t now,const Settings&);
  public:
   explicit Graphics(fs::FS& filesystem):assets(filesystem){}
   bool begin(const Settings&);

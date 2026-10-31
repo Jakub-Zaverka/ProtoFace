@@ -438,3 +438,7 @@ Nastaveni citlivosti se otevre vlastni polozkou Speak v hlavnim menu (Emotes, Se
 ### Webove menu a Debug
 
 Web ukazuje vsechny polozky menu ve vice sloupcich a dovoluje je primo otevrit/prepnout kliknutim (take Tab + Enter). Up/Down/OK/Back zustavaji. Debug vraci vsechny radky a automaticky se aktualizuje jednou za sekundu, vcetne prvniho otevreni. Webovy snapshot je nezavisly na poctu radku OLED; jeho rozlozeni, rolovani a fyzicka tlacitka zustavaji beze zmen. POST /api/select prijima index a aktualni screen, neplatne indexy vraci 400 a zastaralou obrazovku 409.
+
+Nos a fousky se animuji primo z puvodniho nose.bmp: nos se v cyklu 4,2 s zvetsuje o 0..18 % kolem vlastniho stredu (priblizne 1 px na okraji). Koreny fousku zustavaji na miste, konce maji mirnou vlnu do 1 px a vzajemne posunute faze. Barvy, Speak, pohyb hlavy a pixelove prechody zustavaji zapojene; emotes se skrytym nosem a fullscreen nemaji dodatecne fousky.
+
+V Settings lze samostatne prepnout Whisker Wind a Nose Breathing (web i OLED). Obe animace jsou vychozim stavem zapnute; OFF okamzite obnovi staticky tvar. Volby se ukladaji do NVS ve formatu PFS5. Import starsich PFS1/PFS3/PFS4 ponecha nove animace zapnute. Volitelne TOML klice: WHISKER_WIND_ON a NOSE_BREATHING_ON.

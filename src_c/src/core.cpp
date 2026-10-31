@@ -16,19 +16,22 @@ bool SpeakSettings::valid()const{
 bool Settings::import(const uint8_t* b,size_t n) {
   if(n<5) return false;
   size_t flagBytes=0;
-  if(!std::memcmp(b,"PFS4",4)) { if(n<9)return false; flagBytes=2; }
+  bool current=!std::memcmp(b,"PFS5",4);
+  if(current||!std::memcmp(b,"PFS4",4)) { if(n<9)return false; flagBytes=2; }
   else if(!std::memcmp(b,"PFS3",4)) {if(n<6)return false;flagBytes=2;}
   else if(!std::memcmp(b,"PFS1",4))flagBytes=1;
   else return false;
-  for(int i=0;i<14;i++) if(size_t(i/8)<flagBytes)
+  // Older records have no animation bits; retain the enabled default on upgrade.
+  if(!current){set(WhiskerWind,true);set(NoseBreathing,true);}
+  for(int i=0;i<(current?16:14);i++) if(size_t(i/8)<flagBytes)
     set(static_cast<Flag>(i),b[4+i/8]&(1<<(i%8)));
-  if(b[3]=='4') {
+  if(b[3]=='4'||b[3]=='5') {
     brightness=b[6]<5?b[6]:2; font=b[7]<3?b[7]:0; fan=b[8]<3?b[8]:0;
   }
   deriveWifi(); return true;
 }
 std::array<uint8_t,9> Settings::encode() const {
-  return {{'P','F','S','4',uint8_t(flags),uint8_t(flags>>8),brightness,font,fan}};
+  return {{'P','F','S','5',uint8_t(flags),uint8_t(flags>>8),brightness,font,fan}};
 }
 int BoopTracker::update(int value,bool valid,uint32_t now,bool freeze) {
   auto trim=[&] {while(!samples.empty() && uint32_t(now-samples.front().first)>1000) samples.pop_front();};
@@ -191,6 +194,14 @@ int stretchedMouthRow(int row,int top,int bottom,int growth){
   if(growth>0&&row>=top-growth&&row<=bottom)
     return top+(row-(top-growth))*(bottom-top+1)/(bottom-top+1+growth);
   return row;
+}
+float noseBreathScale(uint32_t now){
+  return 1.f+.09f*(1.f-std::cos(float(now%4200)*6.283185307f/4200.f));
+}
+int whiskerOffset(int x,int strand,uint32_t now){
+  float tip=std::max(0.f,std::min(1.f,(x-13)/12.f));
+  float wave=std::sin(float(now%2800)*6.283185307f/2800.f+strand*.85f-tip*.6f);
+  return int(std::round(wave*tip*tip*1.2f));
 }
 int sadTearY(uint32_t elapsed,int tear){
   uint32_t delay=tear?1000:0;

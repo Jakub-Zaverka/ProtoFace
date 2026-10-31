@@ -23,7 +23,7 @@ void Config::load(Settings& s){
     }else{int hash=value.indexOf('#');if(hash>=0)value=value.substring(0,hash);value.trim();}
     values[key]=value;
   }
-  for(int i=0;i<14;i++)if(i!=Wifi&&values.count(FlagKeys[i]))s.set(Flag(i),get(FlagKeys[i])=="true");
+  for(int i=0;i<16;i++)if(i!=Wifi&&values.count(FlagKeys[i]))s.set(Flag(i),get(FlagKeys[i])=="true");
   if(values.count("SSD1306_ON"))s.oled=get("SSD1306_ON")=="true";
   Preferences prefs;
   bool saved=false;

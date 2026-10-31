@@ -134,9 +134,28 @@ bool Graphics::updateLayer(int i,Asset a,bool red,bool smooth,uint32_t now){
   }
   return changed;
 }
-void Graphics::dynamic(Layer& l,Asset a,const Face& face,const String& clock,uint32_t now){
+void Graphics::dynamic(Layer& l,Asset a,const Face& face,const String& clock,uint32_t now,const Settings& settings){
   GFXcanvas16& c=*dynamicCanvas;c.fillScreen(0);uint16_t white=panelColor(255,255,255,assets.brightness);
   if(a==Asset::Clock){for(int i=0;i<5&&i<int(clock.length());i++)glyph(c,clock[i],3+i*12,9,2,white);}
+  else if(a==Asset::Nose){
+    auto image=assets.image(Asset::Nose);
+    if(image){
+      float scale=settings.get(NoseBreathing)?noseBreathScale(now):1.f;
+      // The left island is the nose. Scale about its own center only.
+      for(int y=0;y<16;y++)for(int x=0;x<12;x++){
+        int sx=int(std::round(6.f+(x-6.f)/scale));
+        int sy=int(std::round(6.f+(y-6.f)/scale));
+        if(sx>=0&&sx<11&&sx<image->width&&sy>=0&&sy<image->height)
+          c.drawPixel(x,y,image->pixels[sy*image->width+sx]);
+      }
+      // Three whiskers occupy the right island; roots stay fixed, tips sway.
+      for(int y=0;y<std::min(16,image->height);y++)for(int x=12;x<std::min(32,image->width);x++){
+        uint16_t color=image->pixels[y*image->width+x];if(!color)continue;
+        int destY=y+(settings.get(WhiskerWind)?whiskerOffset(x,std::min(2,y/5),now):0);
+        if(destY>=0&&destY<16)c.drawPixel(x,destY,color);
+      }
+    }
+  }
   else if(a==Asset::SadEye){
     auto eye=assets.image(Asset::SadEye);
     // Original eye occupies rows 0..7; the baked tear below is replaced.
@@ -249,15 +268,16 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
     bool changed=updateLayer(i,a,red,!menuTransition.active&&(settings.get(SmoothTransitions)||(i==2&&settings.get(SmoothSpeak)&&
       (a==Asset::Speak||layers[i].shown==Asset::Speak))),now);
     if(a==Asset::Clock&&(changed||lastClock!=clock.c_str())){
-      dynamic(layers[i],a,face,clock,now);lastClock=clock.c_str();
+      dynamic(layers[i],a,face,clock,now,settings);lastClock=clock.c_str();
     }
-    if(a==Asset::SadEye)dynamic(layers[i],a,face,clock,now);
-    if(((a==Asset::Angry||a==Asset::Annoyed)&&changed)||a==Asset::Night)dynamic(layers[i],a,face,clock,now);
-    if((a==Asset::QuestionFull||a==Asset::Danger)&&changed)dynamic(layers[i],a,face,clock,now);
-    if(a==Asset::Name&&changed)dynamic(layers[i],a,face,clock,now);
+    if(a==Asset::Nose)dynamic(layers[i],a,face,clock,now,settings);
+    if(a==Asset::SadEye)dynamic(layers[i],a,face,clock,now,settings);
+    if(((a==Asset::Angry||a==Asset::Annoyed)&&changed)||a==Asset::Night)dynamic(layers[i],a,face,clock,now,settings);
+    if((a==Asset::QuestionFull||a==Asset::Danger)&&changed)dynamic(layers[i],a,face,clock,now,settings);
+    if(a==Asset::Name&&changed)dynamic(layers[i],a,face,clock,now,settings);
     if(a==Asset::Slots&&(changed||face.slots.status.spinning||face.slots.celebrating(now)||
        lastCelebrating!=face.slots.celebrating(now)||lastSymbols!=face.slots.status.symbols||lastSpinning!=face.slots.status.spinning)){
-      dynamic(layers[i],a,face,clock,now);lastSymbols=face.slots.status.symbols;lastSpinning=face.slots.status.spinning;
+      dynamic(layers[i],a,face,clock,now,settings);lastSymbols=face.slots.status.symbols;lastSpinning=face.slots.status.spinning;
       lastCelebrating=face.slots.celebrating(now);
     }
   }

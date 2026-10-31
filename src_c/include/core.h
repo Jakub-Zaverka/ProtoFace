@@ -23,11 +23,11 @@ inline bool before(uint32_t now, uint32_t deadline) {
 }
 enum Flag { Accel=0, Mic=1, Boop=2, Wifi=3, Verbose=4, Blink=5,
   Display=6, BoopRainbow=7, RainbowOverride=8, WifiConnect=9,
-  WifiBroadcast=10, SmoothTransitions=11, SmoothSpeak=12, SpeakOverride=13 };
+  WifiBroadcast=10, SmoothTransitions=11, SmoothSpeak=12, SpeakOverride=13, WhiskerWind=14, NoseBreathing=15 };
 inline constexpr const char* FlagKeys[] = {"ACCELEROMETER_ON", "MIC_ON",
   "APDS_ON", "WIFI_ON", "VERBOSE", "BLINK_ON", "DISPLAY_ON",
   "BOOP_RAINBOW_ON", "RAINBOW_OVERRIDE_ON", "WIFI_CONNECT_ON",
-  "WIFI_BROADCAST_ON", "SMOOTH_TRANSITIONS_ON", "SMOOTH_SPEAK_ON", "SPEAK_OVERRIDE_ON"};
+  "WIFI_BROADCAST_ON", "SMOOTH_TRANSITIONS_ON", "SMOOTH_SPEAK_ON", "SPEAK_OVERRIDE_ON", "WHISKER_WIND_ON", "NOSE_BREATHING_ON"};
 enum SpeakParam { SpeakActivation,SpeakFloor,SpeakFull,SpeakGain,SpeakHold,SpeakSmooth,SpeakStretch,SpeakParamCount };
 inline constexpr const char* SpeakKeys[]={"activation","floor","full","gain","hold_ms","smooth_ms","stretch_px"};
 struct SpeakSettings {
@@ -39,7 +39,7 @@ struct SpeakSettings {
 struct Settings {
   SpeakSettings speak;
   uint16_t flags=(1<<Accel)|(1<<Mic)|(1<<Boop)|(1<<Blink)|(1<<Display)|
-    (1<<BoopRainbow)|(1<<WifiBroadcast)|(1<<Wifi);
+    (1<<BoopRainbow)|(1<<WifiBroadcast)|(1<<Wifi)|(1<<WhiskerWind)|(1<<NoseBreathing);
   uint8_t brightness=2, font=0, fan=0;
   bool oled=true;
   bool get(Flag f) const { return flags & (1<<f); }
@@ -88,13 +88,14 @@ constexpr int EmoteCount=sizeof(EmoteItems)/sizeof(EmoteItems[0]);
 inline constexpr const char* SettingItems[] = {"Display","Brightness","Font","Fan",
   "Boop","Boop Calibrate","Boop Rainbow","Rainbow Override","Mic",
   "Smooth Speak","Speak Override","Blink","Smooth Transitions","Accelerometer",
+  "Whisker Wind","Nose Breathing",
   "Wifi_Broadcast","Wifi_Connect","Verbose","HW Reset","Back"};
-constexpr int HwResetSetting=17;
+constexpr int HwResetSetting=19;
 constexpr int SettingCount=sizeof(SettingItems)/sizeof(SettingItems[0]);
 constexpr int BackSetting=SettingCount-1;
 inline constexpr int SettingFlags[] = {Display,-1,-1,-1,Boop,-1,BoopRainbow,
   RainbowOverride,Mic,SmoothSpeak,SpeakOverride,Blink,SmoothTransitions,Accel,
-  WifiBroadcast,WifiConnect,Verbose,-1,-1};
+  WhiskerWind,NoseBreathing,WifiBroadcast,WifiConnect,Verbose,-1,-1};
 static_assert(sizeof(SettingFlags)/sizeof(SettingFlags[0])==SettingCount,"Setting metadata must match menu");
 struct RestartRequest {
   bool pending=false;
@@ -151,6 +152,8 @@ struct MenuTransition {
 uint16_t blendPanelColor(uint16_t from,uint16_t to,uint32_t elapsed);
 // Returns the tear tip row, or -1 during its initial delay / cycle pause.
 int sadTearY(uint32_t elapsed,int tear);
+float noseBreathScale(uint32_t now);
+int whiskerOffset(int x,int strand,uint32_t now);
 int stretchedMouthRow(int row,int top,int bottom,int growth);
 struct PixelMove { uint8_t x,y,toX,toY; uint16_t color,toColor; };
 std::vector<PixelMove> buildPixelMoves(const uint16_t* from,const uint16_t* to,
