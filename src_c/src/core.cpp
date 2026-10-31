@@ -109,32 +109,32 @@ void Face::update(const Settings& s,int menu,const Sample& v,int threshold,uint3
   requests={};
   auto req=[&](int region,Asset a,int duration=1,bool red=false){requests[region]={a,duration,red};};
   bool slotBoop=v.proxValid&&v.proximity>threshold;
-  if(menu==14)slots.update(slotBoop,now,rnd);
+  if(menu==5)slots.update(slotBoop,now,rnd);
   else slots.leave();
   switch(menu){
     case 0:req(0,Asset::Hearth);break;
-    case 1:req(0,Asset::Blink);req(2,Asset::Flat);break;
-    case 2:req(0,Asset::SadEye);req(2,Asset::SadMouth);break;
-    case 3:req(3,Asset::QuestionFull);break;
-    case 4:req(0,Asset::Cross);break;
-    case 5:req(0,Asset::Open);req(2,Asset::Speak);break;
-    case 6:req(0,Asset::U);req(1,Asset::Blank);req(2,Asset::W);break;
-    case 7:req(3,Asset::UwuFull);break;
-    case 8:req(0,Asset::Open);req(1,Asset::Blank);req(2,Asset::W);break;
-    case 9:req(3,Asset::Night);break;
-    case 10:req(2,Asset::Blep);break;
-    case 11:req(0,Asset::Cross,1,true);req(1,Asset::Nose,1,true);req(2,Asset::SadMouth,1,true);break;
-    case 12:req(3,Asset::Clock);break;
-    case 13:req(3,Asset::Name);break;
-    case 14:req(3,Asset::Slots);break;
-    case 15:req(0,Asset::Annoyed);req(2,Asset::SadMouth);break;
-    case 16:req(0,Asset::Angry,1,true);req(1,Asset::Nose,1,true);req(2,Asset::SadMouth,1,true);break;
-    case 17:req(3,Asset::Danger);break;
+    case 1:req(3,Asset::Night);break;
+    case 2:req(3,Asset::Danger);break;
+    case 3:req(0,Asset::Angry,1,true);req(1,Asset::Nose,1,true);req(2,Asset::SadMouth,1,true);break;
+    case 4:req(3,Asset::QuestionFull);break;
+    case 5:req(3,Asset::Slots);break;
+    case 6:req(2,Asset::Blep);break;
+    case 7:req(0,Asset::Cross,1,true);req(1,Asset::Nose,1,true);req(2,Asset::SadMouth,1,true);break;
+    case 8:req(0,Asset::Annoyed);req(2,Asset::SadMouth);break;
+    case 9:req(3,Asset::Name);break;
+    case 10:req(3,Asset::Clock);break;
+    case 11:req(0,Asset::Cross);break;
+    case 12:req(0,Asset::Blink);req(2,Asset::Flat);break;
+    case 13:req(0,Asset::Open);req(2,Asset::Speak);break;
+    case 14:req(0,Asset::Open);req(1,Asset::Blank);req(2,Asset::W);break;
+    case 15:req(0,Asset::SadEye);req(2,Asset::SadMouth);break;
+    case 16:req(0,Asset::U);req(1,Asset::Blank);req(2,Asset::W);break;
+    case 17:req(3,Asset::UwuFull);break;
   }
   bool whole=regions[3].active||requests[3].asset!=Asset::None;
   if((menu<0||s.get(SpeakOverride))&&v.micValid&&!whole){
     if(v.mic>=5||(v.mic>3&&speaking&&before(now,speakUntil))){speakUntil=now+200;speaking=true;}
-    if(speaking&&before(now,speakUntil))req(2,Asset::Speak,6,menu==16);
+    if(speaking&&before(now,speakUntil))req(2,Asset::Speak,6,menu==3);
   }
   if(speaking&&!before(now,speakUntil))speaking=false;
   if(menu<0&&v.proxValid&&!whole&&v.proximity>threshold)req(0,Asset::Open,5);

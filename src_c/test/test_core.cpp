@@ -65,29 +65,29 @@ void faceTests(){
   v.mic=5;f.update(s,-1,v,225,250,1);v.mic=4;f.update(s,-1,v,225,400,1);
   assert(f.speakUntil==600);v.mic=3;f.update(s,-1,v,225,600,1);assert(!f.regions[2].active);
   // Menu priority and optional mouth override.
-  v.mic=5;f.update(s,2,v,225,650,1);assert(f.regions[2].shown()==Asset::SadMouth);
-  s.set(SpeakOverride,true);f.update(s,2,v,225,700,1);assert(f.regions[2].shown()==Asset::Speak);
-  f.update(s,12,v,225,750,1);assert(f.regions[3].shown()==Asset::Clock);
+  v.mic=5;f.update(s,15,v,225,650,1);assert(f.regions[2].shown()==Asset::SadMouth);
+  s.set(SpeakOverride,true);f.update(s,15,v,225,700,1);assert(f.regions[2].shown()==Asset::Speak);
+  f.update(s,10,v,225,750,1);assert(f.regions[3].shown()==Asset::Clock);
   assert(f.requests[2].asset==Asset::None);
   // Question owns the entire canvas even with Speak Override enabled.
-  f.update(s,3,v,225,775,1);assert(f.regions[3].shown()==Asset::QuestionFull);
+  f.update(s,4,v,225,775,1);assert(f.regions[3].shown()==Asset::QuestionFull);
   assert(f.requests[0].asset==Asset::None&&f.requests[2].asset==Asset::None);
   // Fullscreen sleep blocks microphone/boop; leaving restores the face.
-  f.update(s,9,v,225,800,1);assert(f.regions[3].shown()==Asset::Night);
+  f.update(s,1,v,225,800,1);assert(f.regions[3].shown()==Asset::Night);
   assert(f.requests[2].asset==Asset::None);
-  f.update(s,16,v,225,850,1);assert(!f.regions[3].active);
+  f.update(s,3,v,225,850,1);assert(!f.regions[3].active);
   assert(f.regions[0].shown()==Asset::Angry);
   for(int i=0;i<3;i++)assert(f.regions[i].red);
-  f.update(s,16,v,225,900,1);
+  f.update(s,3,v,225,900,1);
   for(int i=0;i<3;i++)assert(f.regions[i].red);
-  f.update(s,15,v,225,950,1);assert(f.regions[0].shown()==Asset::Annoyed);
+  f.update(s,8,v,225,950,1);assert(f.regions[0].shown()==Asset::Annoyed);
   for(int i=0;i<3;i++)assert(!f.regions[i].red);
-  f.update(s,15,v,225,1000,1);
+  f.update(s,8,v,225,1000,1);
   for(int i=0;i<3;i++)assert(!f.regions[i].red);
   assert(f.regions[2].shown()==Asset::Speak); // Same mouth override, standard color.
-  s.set(SpeakOverride,false);f.update(s,15,v,225,1050,1);
+  s.set(SpeakOverride,false);f.update(s,8,v,225,1050,1);
   assert(f.regions[2].shown()==Asset::SadMouth);
-  f.update(s,17,v,225,1100,1);assert(f.regions[3].shown()==Asset::Danger);
+  f.update(s,2,v,225,1100,1);assert(f.regions[3].shown()==Asset::Danger);
   assert(f.requests[0].asset==Asset::None&&f.requests[2].asset==Asset::None);
   Menu em;em.screen=Screen::Emotes;em.selected[1]=17;
   assert(em.count()==19);em.action(Action::Ok);assert(em.activeEmote()==17);
@@ -102,10 +102,10 @@ void faceTests(){
   v.proxValid=true;v.proximity=225;f.update(s,-1,v,225,7100,1);assert(!f.boopActive());
   v.proximity=226;f.update(s,-1,v,225,7150,1);assert(f.boopActive());
   // Slots: one rising edge, no automatic restart with held proximity.
-  f=Face{};for(int tick=0;tick<70;tick++)f.update(s,14,v,225,tick*50,123);
+  f=Face{};for(int tick=0;tick<70;tick++)f.update(s,5,v,225,tick*50,123);
   assert(!f.slots.status.spinning&&f.slots.status.hasResult);auto symbols=f.slots.status.symbols;
-  f.update(s,14,v,225,3500,123);assert(f.slots.status.symbols==symbols&&f.slots.status.spinId==1);
-  v.proximity=0;f.update(s,14,v,225,3550,123);v.proximity=226;f.update(s,14,v,225,3600,123);assert(f.slots.status.spinning&&f.slots.status.spinId==2);
+  f.update(s,5,v,225,3500,123);assert(f.slots.status.symbols==symbols&&f.slots.status.spinId==1);
+  v.proximity=0;f.update(s,5,v,225,3550,123);v.proximity=226;f.update(s,5,v,225,3600,123);assert(f.slots.status.spinning&&f.slots.status.spinId==2);
   f.update(s,-1,v,225,3650,123);assert(!f.slots.status.spinning&&!f.slots.boopLatched);
   // Smooth Speak turns around from the current level, not from an endpoint.
   f=Face{};s.set(SmoothSpeak,true);v={};v.micValid=true;v.mic=5;
@@ -195,7 +195,7 @@ void independentAnimationTests(){
   f.animate(s,550);assert(f.speakLevel==0&&!f.regions[2].active);
   // Reels animate between sensor ticks without retriggering the spin.
   f=Face{};sample={};sample.proxValid=true;sample.proximity=230;
-  f.update(s,14,sample,225,0,1);float slot=f.slots.position[0];
+  f.update(s,5,sample,225,0,1);float slot=f.slots.position[0];
   for(uint32_t now=10;now<50;now+=10)f.animate(s,now);
   assert(f.slots.position[0]>slot&&f.slots.status.spinning&&f.slots.status.spinId==1);
 }

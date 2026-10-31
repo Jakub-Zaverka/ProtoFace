@@ -72,9 +72,9 @@ struct Input { uint32_t counter=0; bool up=false,down=false,ok=false,back=false;
 bool decode(const uint8_t* data,size_t len,Input& out);
 enum class Screen { Main, MainScreen, Emotes, Detail, Settings, Debug };
 inline constexpr const char* MainItems[] = {"Emotes","Settings","Debug"};
-inline constexpr const char* EmoteItems[] = {"Hearth","Narrow","Sad","Question",
-  "Cross","Open eye","UwU","UwU Full","OwO","Sleep","Blep","Dead",
-  "Clock","Name","Slots","Annoyed","Angry","Danger","Back"};
+inline constexpr const char* EmoteItems[] = {"Hearth","Sleep","Danger","Angry",
+  "Question","Slots","Blep","Dead","Annoyed","Name","Clock","Cross",
+  "Narrow","Open eye","OwO","Sad","UwU","UwU Full","Back"};
 constexpr int EmoteCount=sizeof(EmoteItems)/sizeof(EmoteItems[0]);
 inline constexpr const char* SettingItems[] = {"Display","Brightness","Font","Fan",
   "Boop","Boop Calibrate","Boop Rainbow","Rainbow Override","Mic",

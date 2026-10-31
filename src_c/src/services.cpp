@@ -134,7 +134,7 @@ String Oled::settingText(int i,const Settings& s)const{
 }
 void Oled::render(Menu& menu,const Settings& settings,const String& clock,const std::vector<String>& debug){
   if(!present)return;font(settings.font);
-  bool slotDetail=menu.screen==Screen::Detail&&menu.emote==14;
+  bool slotDetail=menu.screen==Screen::Detail&&menu.emote==5;
   if(slotDetail){scaleNum=scaleDen=1;}
   display.clearDisplay();
   int l=menu.list(),row=0,cw=charWidth(),lh=lineHeight();std::vector<String> lines;
@@ -195,7 +195,7 @@ void Oled::snapshot(JsonDocument& doc,Menu& menu,const Settings& s,const String&
         e["display_value"]=settingText(i,s);}}
   }else{doc["selected_index"]=nullptr;
     if(menu.screen==Screen::Detail){auto e=items.add<JsonObject>();e["index"]=0;e["label"]=EmoteItems[menu.emote];e["selected"]=true;
-      if(menu.emote==14){
+      if(menu.emote==5){
         auto slot=doc["slots"].to<JsonObject>();slot["spinning"]=slots.spinning;slot["has_result"]=slots.hasResult;
         slot["spin_id"]=slots.spinId;slot["result"]=slotOutcomeName(slots.outcome);
         auto symbols=slot["symbols"].to<JsonArray>();
