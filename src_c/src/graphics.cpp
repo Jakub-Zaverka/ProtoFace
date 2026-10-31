@@ -104,7 +104,7 @@ bool Graphics::begin(const Settings& s){
   }
   for(int i=0;i<4;i++){layers[i]=Layer{};layers[i].bitmap.width=i==0||i==1?32:64;
     layers[i].bitmap.height=i==3?32:16;layers[i].bitmap.pixels.resize(layers[i].bitmap.width*layers[i].bitmap.height);}
-  x={{1,32,0,0}};y={{0,0,16,0}};phase=cadence=0;force=true;return true;
+  x={{1,32,0,0}};y={{0,0,16,0}};phase=cadence=0;menuTransition={};menuMoves.clear();force=true;return true;
 }
 void Graphics::end(){if(matrix){matrix->fillScreen(0);matrix->show();matrix.reset();}dynamicCanvas.reset();reelCanvas.reset();speak={};for(auto& l:layers)l=Layer{};assets.clear();}
 void Graphics::motion(const Sample& v,bool enabled,bool fullscreen){
@@ -219,14 +219,20 @@ void Graphics::dynamic(Layer& l,Asset a,const Face& face,const String& clock,uin
 }
 void Graphics::render(const Face& face,const Settings& settings,uint32_t now,const String& clock,bool logicalTick){
   if(!matrix)return;
+  // Snapshot the actual displayed pixels, also when interrupting a transition.
+  bool menuChanged=menuTransition.select(face.menuEmote,settings.get(SmoothTransitions),now);
+  if(menuChanged){
+    // Build the target from complete artwork, not a partial regional MPH frame.
+    for(auto& layer:layers){layer.morph={};layer.shown=Asset::None;}
+  }
   bool boopRainbow=settings.get(BoopRainbow)&&face.boopActive()&&!face.regions[3].active;
   bool rainbow=settings.get(RainbowOverride)||boopRainbow;
   if(rainbow&&!lastRainbow)phase=cadence=0;
   if(rainbow&&logicalTick&&++cadence>=(boopRainbow?1:3)){cadence=0;++phase;}lastRainbow=rainbow;
   for(int i=0;i<4;i++){
     Asset a=face.regions[i].shown();bool red=face.regions[i].red;
-    bool changed=updateLayer(i,a,red,settings.get(SmoothTransitions)||(i==2&&settings.get(SmoothSpeak)&&
-      (a==Asset::Speak||layers[i].shown==Asset::Speak)),now);
+    bool changed=updateLayer(i,a,red,!menuTransition.active&&(settings.get(SmoothTransitions)||(i==2&&settings.get(SmoothSpeak)&&
+      (a==Asset::Speak||layers[i].shown==Asset::Speak))),now);
     if(i==2&&face.speakManaged){layers[i].morph={};sparse(layers[i],speak,int(face.speakLevel*6+.5f));}
     if(a==Asset::Clock&&(changed||lastClock!=clock.c_str())){
       dynamic(layers[i],a,face,clock,now);lastClock=clock.c_str();
@@ -259,6 +265,12 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
         else if(rainbow&&l.shown!=Asset::Danger)color=wheel[(localX*10+yy*16+phase*8)&255];}
       frame[destY*128+destX]=scalePanelColor(color,Brightness[settings.brightness]);
     }
+  }
+  if(menuChanged)menuMoves=buildPixelMoves(previous.data(),frame.data(),128,32,PanelWidth);
+  if(menuTransition.active){
+    uint32_t elapsed=menuTransition.elapsed(now);
+    if(menuTransition.active)renderPixelMoves(menuMoves,frame.data(),128,32,elapsed);
+    else menuMoves.clear();
   }
   if(force||frame!=previous){std::copy(frame.begin(),frame.end(),matrix->getBuffer());matrix->show();previous=frame;force=false;}
 }

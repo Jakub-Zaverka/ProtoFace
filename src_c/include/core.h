@@ -122,7 +122,30 @@ struct Region {
               void* context=nullptr,int width=32,int height=16);
   Asset shown() const { return toIdle ? idle : active ? current : idle; }
 };
+// Menu transitions use the displayed frame, including procedural/fullscreen art.
+struct MenuTransition {
+  bool initialized=false,active=false;
+  int selected=-1;
+  uint32_t started=0;
+  bool select(int menu,bool enabled,uint32_t now){
+    if(!initialized||!enabled){initialized=true;selected=menu;active=false;return false;}
+    if(selected==menu)return false;
+    selected=menu;started=now;active=true;return true;
+  }
+  uint32_t elapsed(uint32_t now){
+    uint32_t ms=uint32_t(now-started);
+    if(ms>=200)active=false;
+    return ms<200?ms:200;
+  }
+};
+uint16_t blendPanelColor(uint16_t from,uint16_t to,uint32_t elapsed);
+struct PixelMove { uint8_t x,y,toX,toY; uint16_t color,toColor; };
+std::vector<PixelMove> buildPixelMoves(const uint16_t* from,const uint16_t* to,
+                                     int width,int height,int panelWidth);
+void renderPixelMoves(const std::vector<PixelMove>& moves,uint16_t* out,
+                      int width,int height,uint32_t elapsed);
 struct Face {
+  int menuEmote=-1;
   std::array<Region,4> regions{{Region(Asset::Eye),Region(Asset::Nose),
     Region(Asset::Mouth),Region(Asset::None)}};
   std::array<Request,4> requests;

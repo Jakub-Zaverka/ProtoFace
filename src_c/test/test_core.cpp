@@ -118,6 +118,48 @@ void faceTests(){
   v.mic=0;f.update(s,-1,v,225,30,1);assert(f.regions[2].active);
 }
 void graphicsMathTests(){
+  std::array<uint16_t,16> from{},to{},out{};
+  from[0]=0xf800;to[3]=0xf800;
+  auto moves=buildPixelMoves(from.data(),to.data(),8,2,4);
+  assert(moves.size()==1&&moves[0].x==0&&moves[0].toX==3);
+  renderPixelMoves(moves,out.data(),8,2,0);assert(out==from);
+  renderPixelMoves(moves,out.data(),8,2,100);
+  assert(out[2]==0xf800&&out[0]==0&&out[3]==0); // Travels, not a crossfade.
+  renderPixelMoves(moves,out.data(),8,2,200);assert(out==to);
+  from={};to={};from[3]=0xf800;to[4]=0x001f;
+  moves=buildPixelMoves(from.data(),to.data(),8,2,4);
+  assert(moves.size()==2);
+  for(auto move:moves)assert(move.x/4==move.toX/4);
+  renderPixelMoves(moves,out.data(),8,2,0);assert(out==from);
+  renderPixelMoves(moves,out.data(),8,2,200);assert(out==to);
+  for(int i=0;i<16;i++){from[i]=i%3?0xffff:0;to[i]=i%2?0:0xffe0;}
+  moves=buildPixelMoves(from.data(),to.data(),8,2,4);
+  renderPixelMoves(moves,out.data(),8,2,0);assert(out==from);
+  renderPixelMoves(moves,out.data(),8,2,200);assert(out==to);
+  from={};to={};moves=buildPixelMoves(from.data(),to.data(),8,2,4);
+  renderPixelMoves(moves,out.data(),8,2,100);assert(out==to);
+  MenuTransition transition;
+  assert(!transition.select(-1,true,0));
+  for(int emote=0;emote<EmoteCount-1;emote++){
+    assert(transition.select(emote,true,1000+emote*300));
+    assert(transition.elapsed(1100+emote*300)==100&&transition.active);
+    assert(transition.elapsed(1200+emote*300)==200&&!transition.active);
+  }
+  assert(transition.select(-1,true,10000));
+  assert(transition.select(1,true,10050)); // Interrupt and start from displayed frame.
+  assert(transition.elapsed(10100)==50);
+  assert(!transition.select(2,false,10110)&&!transition.active);
+  assert(!transition.select(2,true,10120));
+  assert(transition.select(3,true,0xfffffff0u));
+  assert(transition.elapsed(34)==50);
+  assert(blendPanelColor(0xffe0,0x001f,0)==0xffe0);
+  assert(blendPanelColor(0xffe0,0x001f,200)==0x001f);
+  assert(blendPanelColor(0xffe0,0x001f,500)==0x001f);
+  for(uint32_t ms=0;ms<=200;ms++){
+    uint16_t c=blendPanelColor(0xffff,0,ms);
+    assert(((c>>11)&31)==(c&31)&&((c>>6)&31)==(c&31));
+    assert(blendPanelColor(0xffe0,0xffe0,ms)==0xffe0);
+  }
   assert(fanDuty(0)==0&&fanDuty(50)==512&&fanDuty(100)==1023);
   assert(fanDuty(-1)==0&&fanDuty(101)==1023);
   for(float brightness:Brightness){

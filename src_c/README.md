@@ -418,3 +418,7 @@ Question vyuziva cely panel 64x32: samostatny velky modry otaznik bez obliceje. 
 Danger je fullscreen cerveny trojuhelnik se zlutym vykricnikem (logicke RGB 255,255,0, bez prohazovani G/B). Zachovava tyto barvy i pri Rainbow Override.
 
 Barvy pouzivaji standardni RGB565; drivejsi G/B swap menil zlutou na fialovou. Sleep hvezdy jsou ciste bile a neutralni odstiny sdileji kvantizaci kanalu pri stmivani, aby na 2bit panelu nezustaval zeleny dobeh.
+
+### Prechody vsech menu emotes
+
+Smooth Transitions nyni doplnuje 200ms presun pixelu celeho skutecne zobrazeneho snimku pri kazde zmene menu emote, vcetne navratu na vychozi oblicej. Pokryva Angry, Annoyed, Question, Danger, Sleep, Name, Clock, Slots a UwU Full i kombinace mezi nimi. Pri preruseni vychazi z aktualniho zobrazeneho snimku. Dynamicke animace bezi dal. Puvodni MPH morphy zustavaji; nove fullscreen prechody nevyzaduji dalsi filesystem assety. Pixely se paruji s nejblizsim volnym cilem stejne jako v MPH generatoru, kazdy panel samostatne; neparove body postupne zhasnou/rozsviti se. Pohybove zaznamy vznikaji jednou pri prepnuti v RAM, takze funguji i pro aktualni hodiny a hvezdy. Vypnutim Smooth Transitions se presun vypne.

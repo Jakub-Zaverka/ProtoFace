@@ -40,6 +40,8 @@ class Graphics {
   std::array<int,4> x{{1,32,0,0}},y{{0,0,16,0}};
   std::array<uint16_t,4096> previous{};
   std::array<uint16_t,4096> frame{}; // Not on Arduino loop task's 8 KiB stack.
+  std::vector<PixelMove> menuMoves;
+  MenuTransition menuTransition;
   uint8_t phase=0,cadence=0;
   bool lastRainbow=false,force=true;
   std::string lastClock;
@@ -56,7 +58,7 @@ class Graphics {
   void motion(const Sample&,bool enabled,bool fullscreen);
   void render(const Face&,const Settings&,uint32_t now,const String& clock,bool logicalTick=true);
   bool ready()const{return bool(matrix);}
-  void finishTransitions(){for(auto& layer:layers){layer.morph={};layer.shown=Asset::None;layer.lastFrame=-1;}}
+  void finishTransitions(){menuTransition.active=false;menuMoves.clear();for(auto& layer:layers){layer.morph={};layer.shown=Asset::None;layer.lastFrame=-1;}}
   bool hasMorph(Asset a,Asset b,int width,int height){return bool(assets.morph(a,b,width,height).morph);}
   const String& error()const{return assets.error;}
 };

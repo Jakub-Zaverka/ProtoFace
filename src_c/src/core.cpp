@@ -106,7 +106,7 @@ bool Region::update(Request r,uint32_t now,bool smooth,MorphProbe probe,void* co
   return started;
 }
 void Face::update(const Settings& s,int menu,const Sample& v,int threshold,uint32_t now,uint32_t rnd,MorphProbe probe,void* context){
-  requests={};
+  menuEmote=menu;requests={};
   auto req=[&](int region,Asset a,int duration=1,bool red=false){requests[region]={a,duration,red};};
   bool slotBoop=v.proxValid&&v.proximity>threshold;
   if(menu==5)slots.update(slotBoop,now,rnd);
@@ -173,6 +173,58 @@ void Face::animate(const Settings& s,uint32_t now){
   else speakLevel=speakTarget;
   regions[2].active=speakTarget||speakLevel>0;
   regions[2].current=regions[2].active?Asset::Speak:Asset::None;
+}
+uint16_t blendPanelColor(uint16_t from,uint16_t to,uint32_t elapsed){
+  if(!elapsed)return from;
+  if(elapsed>=200)return to;
+  auto mix=[&](int a,int b){return (a*int(200-elapsed)+b*int(elapsed)+100)/200;};
+  int r=mix((from>>11)&31,(to>>11)&31);
+  int g=mix((from>>5)&63,(to>>5)&63);
+  int b=mix(from&31,to&31);
+  auto neutral=[](uint16_t c){return ((c>>11)&31)==(c&31)&&((c>>6)&31)==(c&31);};
+  if(neutral(from)&&neutral(to))g=(r<<1)|(r>>4);
+  return uint16_t((r<<11)|(g<<5)|b);
+}
+std::vector<PixelMove> buildPixelMoves(const uint16_t* from,const uint16_t* to,
+                                     int width,int height,int panelWidth){
+  struct Point {uint8_t x,y;uint16_t color;};
+  std::vector<PixelMove> moves;
+  // Pair independently on each physical panel, so pixels never cross the seam.
+  for(int side=0;side<width;side+=panelWidth){
+    std::vector<Point> available;
+    for(int y=0;y<height;y++)for(int x=side;x<std::min(side+panelWidth,width);x++)
+      if(to[y*width+x])available.push_back({uint8_t(x),uint8_t(y),to[y*width+x]});
+    for(int y=0;y<height;y++)for(int x=side;x<std::min(side+panelWidth,width);x++){
+      uint16_t color=from[y*width+x];if(!color)continue;
+      if(available.empty()){moves.push_back({uint8_t(x),uint8_t(y),uint8_t(x),uint8_t(y),color,0});continue;}
+      size_t nearest=0;int distance=100000;
+      for(size_t i=0;i<available.size();i++){
+        int dx=available[i].x-x,dy=available[i].y-y,d=dx*dx+dy*dy;
+        if(d<distance){distance=d;nearest=i;if(!d)break;}
+      }
+      auto point=available[nearest];
+      moves.push_back({uint8_t(x),uint8_t(y),point.x,point.y,color,point.color});
+      available.erase(available.begin()+nearest);
+    }
+    for(auto point:available)moves.push_back({point.x,point.y,point.x,point.y,0,point.color});
+  }
+  return moves;
+}
+void renderPixelMoves(const std::vector<PixelMove>& moves,uint16_t* out,
+                      int width,int height,uint32_t elapsed){
+  int step=int(std::min<uint32_t>(elapsed,200));
+  std::fill(out,out+width*height,0);
+  // Same nearest-free-pixel pairing and rounded movement as the MPH generator.
+  auto position=[&](int from,int to){
+    int n=(to-from)*step+100;
+    int delta=n>=0?n/200:-((-n+199)/200);
+    return from+delta;
+  };
+  for(auto move:moves){
+    uint16_t color=blendPanelColor(move.color,move.toColor,step);if(!color)continue;
+    int x=position(move.x,move.toX),y=position(move.y,move.toY);
+    out[y*width+x]=color;
+  }
 }
 uint16_t panelColor(uint8_t r,uint8_t g,uint8_t b,float scale){
   int rr=int((r>>3)*scale),gg=int((g>>2)*scale),bb=int((b>>3)*scale);
