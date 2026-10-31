@@ -434,3 +434,7 @@ Mikrofon zachovava mouth aktualniho emote a zvetsuje jeho vysku smerem nahoru (a
 Na hlavni strance je formular Citlivost Speak: prah aktivace, hranice sumu, plne otevreni, zesileni, podrzeni reci (ms), vyhlazeni (ms) a maximalni protazeni (px). Ukazuje take aktualni hlasitost pred/po zesileni. Tlacitko Ulozit a pouzit overi rozsahy, ulozi vsechny hodnoty do NVS a ihned je preda animaci; preziji restart. Vychozi hodnoty pouze vyplni formular, je treba je ulozit. API GET/POST /api/speak; POST prijima vsech sedm poli jako formular a chybne hodnoty vraci s HTTP 400. Firmware pouziva C++ stranku data/static/portal.html; puvodni referencni index.html zustava pro synchronizaci nezmeneny. Pro zobrazeni noveho formulare je nutne nahrat i filesystem (uploadfs).
 
 Nastaveni citlivosti se otevre vlastni polozkou Speak v hlavnim menu (Emotes, Settings, Speak, Debug). Web zobrazi formular pouze na teto obrazovce; OLED zobrazuje souhrn a odkaz na upravu pres web. Nahrani vcetne webu: `./deploy_portal_c.ps1` bez `-FirmwareOnly`.
+
+### Webove menu a Debug
+
+Web ukazuje vsechny polozky menu ve vice sloupcich a dovoluje je primo otevrit/prepnout kliknutim (take Tab + Enter). Up/Down/OK/Back zustavaji. Debug vraci vsechny radky a automaticky se aktualizuje jednou za sekundu, vcetne prvniho otevreni. Webovy snapshot je nezavisly na poctu radku OLED; jeho rozlozeni, rolovani a fyzicka tlacitka zustavaji beze zmen. POST /api/select prijima index a aktualni screen, neplatne indexy vraci 400 a zastaralou obrazovku 409.

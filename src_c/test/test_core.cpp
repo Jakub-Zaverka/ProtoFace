@@ -47,6 +47,18 @@ void inputTests(){
   assert(m.activeEmote()==-1);m.action(Action::Back);assert(m.screen==Screen::Main);
   m.action(Action::Down);m.action(Action::Ok);assert(m.screen==Screen::Debug);
   m.action(Action::Back);assert(m.screen==Screen::Main);
+  Menu click;auto original=click.selected;
+  assert(!click.select(-1)&&!click.select(4)&&click.selected==original);
+  assert(click.select(0));click.action(Action::Ok);assert(click.screen==Screen::Emotes);
+  click.scroll[1]=5;
+  for(int index=0;index<EmoteCount-1;index++){
+    assert(click.select(index));assert(click.scroll[1]==5);
+    click.action(Action::Ok);assert(click.activeEmote()==index);
+    assert(!click.select(0));click.action(Action::Back);
+  }
+  assert(click.select(EmoteCount-1));click.action(Action::Ok);assert(click.screen==Screen::Main);
+  assert(click.select(1));click.action(Action::Ok);assert(click.screen==Screen::Settings);
+  assert(click.select(1));
 }
 void boopTests(){
   BoopTracker t;

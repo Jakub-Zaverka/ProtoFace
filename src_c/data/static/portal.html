@@ -34,7 +34,7 @@
     }
 
     .app {
-      width: min(100%, 420px);
+      width: min(100%, 980px);
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -169,13 +169,31 @@
     .speak-panel small { color:var(--muted); }
     .speak-actions { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; }
     #speak-status, #mic-reading { min-height:1.4em; font-size:14px; }
+    [hidden] { display:none !important; }
+    body { align-items:start; }
+    .controls { grid-template-columns:repeat(6,minmax(0,1fr)); padding:12px 16px; gap:8px; }
+    .controls button { padding:9px 6px; font-size:14px; }
+    .status { padding-bottom:8px; }
+    .meta { padding-bottom:10px; }
+    .menu-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:6px; min-height:0; padding:12px; }
+    .menu-item { padding:0; min-width:0; overflow-wrap:anywhere; align-items:stretch; }
+    .menu-item + .menu-item { margin-top:0; }
+    .menu-choice { display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; min-height:44px; text-align:left; padding:8px 10px; border:1px solid var(--border); background:white; color:var(--ink); font-size:14px; font-weight:400; }
+    .menu-choice:hover { background:#fff2ed; border-color:var(--accent); }
+    .menu-choice:focus-visible { outline:3px solid var(--accent); outline-offset:-3px; }
+    .selected .menu-choice { background:#fff2ed; border-color:var(--accent); }
+    .menu-label { overflow-wrap:anywhere; }
+    .menu-item.readonly { padding:10px 12px; border-color:var(--border); font-size:14px; }
+    .debug-grid .menu-item { font-family:Consolas,monospace; }
+    .speak-panel { padding:16px; margin-top:0; }
+    @media(max-width:520px) { body { padding:8px; } .controls { grid-template-columns:repeat(3,1fr); } .menu-list { grid-template-columns:repeat(2,minmax(0,1fr)); padding:8px; } .menu-choice { padding:8px; } .debug-grid { grid-template-columns:1fr; } }
   </style>
 </head>
 <body>
   <main class="app">
     <header class="header">
       <h1>Matrix Portal</h1>
-      <div class="sub">Webove ovladani OLED menu</div>
+      <div class="sub">Ovladani emotes, nastaveni a diagnostika</div>
     </header>
 
     <section class="controls">
@@ -225,7 +243,11 @@
     const screenNode = document.getElementById("screen");
     const clockNode = document.getElementById("clock");
 
+    let activeScreen = "";
+    let menuBusy = false;
     function renderMenu(snapshot) {
+      activeScreen = snapshot.active_screen || "";
+      menuNode.classList.toggle("debug-grid", activeScreen === "debug_menu");
       const isSpeak = snapshot.active_screen === "speak_settings";
       document.getElementById("speak-panel").hidden = !isSpeak;
       menuNode.hidden = isSpeak;
@@ -250,7 +272,14 @@
         text.textContent = item.label || "";
 
         label.append(marker, text);
-        row.appendChild(label);
+        const content = snapshot.list_active ? document.createElement("button") : document.createElement("div");
+        if (snapshot.list_active) {
+          content.type = "button"; content.className = "menu-choice";
+          content.dataset.menuIndex = String(item.index);
+          content.dataset.menuScreen = activeScreen;
+          if (item.selected) content.setAttribute("aria-current", "true");
+        } else { row.classList.add("readonly"); }
+        content.appendChild(label);
 
         if (typeof item.value === "boolean" || typeof item.display_value === "string") {
           const value = document.createElement("span");
@@ -258,9 +287,10 @@
           value.textContent = typeof item.display_value === "string"
             ? item.display_value
             : (item.value ? "ON" : "OFF");
-          row.appendChild(value);
+          content.appendChild(value);
         }
 
+        row.appendChild(content);
         menuNode.appendChild(row);
       }
 
@@ -272,22 +302,30 @@
       }
     }
 
-    async function requestMenu(path) {
-      statusNode.textContent = "Nacitam...";
+    async function requestMenu(path, options = {}, quiet = false) {
+      if (menuBusy) return;
+      menuBusy = true;
+      if (!quiet) statusNode.textContent = "Nacitam...";
       try {
-        const response = await fetch(path, { cache: "no-store" });
+        const response = await fetch(path, {cache:"no-store", ...options});
         const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || "Chyba nacitani menu");
         renderMenu(data);
-        statusNode.textContent = "Aktualizovano";
+        statusNode.textContent = activeScreen === "debug_menu" ? "Ziva diagnostika - obnoveni kazdou sekundu" : "Aktualizovano";
       } catch (error) {
-        statusNode.textContent = "Chyba spojeni";
-        menuNode.innerHTML = "";
-        const row = document.createElement("li");
-        row.className = "menu-item";
-        row.textContent = String(error);
-        menuNode.appendChild(row);
-      }
+        statusNode.textContent = "Chyba: " + error.message;
+      } finally { menuBusy = false; }
     }
+    menuNode.addEventListener("click", event => {
+      const button = event.target.closest("[data-menu-index]");
+      if (!button || menuBusy) return;
+      requestMenu("/api/select", {method:"POST", body:new URLSearchParams({
+        index:button.dataset.menuIndex, screen:button.dataset.menuScreen
+      })});
+    });
+    setInterval(() => {
+      if (!document.hidden && activeScreen === "debug_menu") requestMenu("/api/menu", {}, true);
+    }, 1000);
 
     async function syncBrowserTime() {
       const now = new Date();

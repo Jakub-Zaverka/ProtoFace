@@ -195,11 +195,13 @@ void setSetting(int index){
 }
 void action(Action a){if(oled.ready())setSetting(menu.action(a));}
 String json(const JsonDocument& document){String result;serializeJson(document,result);return result;}
+void updateDebug();
 void replyMenu(){
+  if(menu.screen==Screen::Debug){updateDebug();lastDebug=millis();}
   oled.render(menu,settings,clockText(),debug);
-  JsonDocument doc;oled.snapshot(doc,menu,settings,clockText(),debug);web.send(200,"application/json",json(doc));
+  JsonDocument doc;oled.snapshot(doc,menu,settings,clockText(),debug,true);web.sendHeader("Cache-Control","no-store");web.send(200,"application/json",json(doc));
 }
-void routeAction(Action a){action(a);replyMenu();}
+void routeAction(Action a){setSetting(menu.action(a));replyMenu();}
 void replySpeak(){
   JsonDocument doc;doc["ok"]=true;
   for(int i=0;i<SpeakParamCount;i++)doc["values"][SpeakKeys[i]]=settings.speak.values[i];
@@ -235,6 +237,17 @@ void setupRoutes(){
   web.on("/up",HTTP_GET,[]{routeAction(Action::Up);});
   web.on("/down",HTTP_GET,[]{routeAction(Action::Down);});
   web.on("/ok",HTTP_GET,[]{routeAction(Action::Ok);});
+  web.on("/api/select",HTTP_POST,[]{
+    if(!web.hasArg("screen")||web.arg("screen")!=menu.screenName()){
+      web.send(409,"application/json","{\"ok\":false,\"error\":\"Menu se zmenilo. Obnovte stranku.\"}");return;
+    }
+    String index=web.arg("index");index.trim();char* end=nullptr;
+    long value=strtol(index.c_str(),&end,10);
+    if(!web.hasArg("index")||index.isEmpty()||!end||*end||value<0||value>=menu.count()||!menu.select(int(value))){
+      web.send(400,"application/json","{\"ok\":false,\"error\":\"Neplatna polozka menu.\"}");return;
+    }
+    setSetting(menu.action(Action::Ok));replyMenu();
+  });
   web.on("/api/action/up",HTTP_GET,[]{routeAction(Action::Up);});
   web.on("/api/action/down",HTTP_GET,[]{routeAction(Action::Down);});
   web.on("/api/action/ok",HTTP_GET,[]{routeAction(Action::Ok);});

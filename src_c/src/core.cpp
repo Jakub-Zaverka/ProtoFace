@@ -72,6 +72,10 @@ const char* Menu::screenName()const{
   static const char* names[]={"main_menu","main_screen","emotes_menu","emote_detail","settings_menu","debug_menu","speak_settings"};
   return names[int(screen)];
 }
+bool Menu::select(int index){
+  int l=list();if(l<0||index<0||index>=count())return false;
+  selected[l]=index;return true;
+}
 int Menu::action(Action a) {
   if(a==Action::Back){screen=screen==Screen::Detail?Screen::Emotes:Screen::Main;return -1;}
   int l=list();

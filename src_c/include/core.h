@@ -108,6 +108,7 @@ struct Menu {
   int emote=-1;
   // Returns a selected settings index, or -1.
   int action(Action a);
+  bool select(int index);
   int list() const;
   int count() const;
   const char* item(int i) const;

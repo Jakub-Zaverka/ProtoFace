@@ -202,9 +202,9 @@ void Oled::render(Menu& menu,const Settings& settings,const String& clock,const 
     display.display();if(ack(0x3c)){std::memcpy(previous.data(),buffer,1024);rendered=true;}else rendered=false;
   }
 }
-void Oled::snapshot(JsonDocument& doc,Menu& menu,const Settings& s,const String& clock,const std::vector<String>& debug){
-  doc.clear();if(!present){doc["ok"]=false;doc["error"]="menu_snapshot_unavailable";return;}
-  font(s.font);doc["ok"]=true;doc["active_screen"]=menu.screenName();
+void Oled::snapshot(JsonDocument& doc,Menu& menu,const Settings& s,const String& clock,const std::vector<String>& debug,bool webView){
+  doc.clear();if(!present&&!webView){doc["ok"]=false;doc["error"]="menu_snapshot_unavailable";return;}
+  font(s.font);doc["ok"]=true;doc["active_screen"]=menu.screenName();doc["list_active"]=menu.list()>=0;
   const char* indices[]={"main_selected_index","emotes_selected_index","settings_selected_index"};
   const char* offsets[]={"main_scroll_offset","emotes_scroll_offset","settings_scroll_offset"};
   for(int i=0;i<3;i++){doc[indices[i]]=menu.selected[i];doc[offsets[i]]=menu.scroll[i];}
@@ -213,6 +213,7 @@ void Oled::snapshot(JsonDocument& doc,Menu& menu,const Settings& s,const String&
   int l=menu.list(),scroll=0;JsonArray items=doc["visible_items"].to<JsonArray>();
   if(l>=0){int n=menu.count(),rows=visibleRows();scroll=std::min(menu.scroll[l],std::max(0,n-rows));
     if(menu.selected[l]<scroll)scroll=menu.selected[l];if(menu.selected[l]>=scroll+rows)scroll=menu.selected[l]-rows+1;
+    if(webView){scroll=0;rows=n;}
     doc["selected_index"]=menu.selected[l];
     for(int i=scroll;i<std::min(n,scroll+rows);i++){JsonObject e=items.add<JsonObject>();e["index"]=i;e["label"]=menu.item(i);e["selected"]=i==menu.selected[l];
       if(l==2&&i!=BackSetting){int f=SettingFlags[i];if(f>=0)e["value"]=s.get(Flag(f));
@@ -232,7 +233,7 @@ void Oled::snapshot(JsonDocument& doc,Menu& menu,const Settings& s,const String&
         auto result=items.add<JsonObject>();result["index"]=4;result["label"]=slotOutcomeName(slots.outcome);result["selected"]=false;
       }
     }
-    if(menu.screen==Screen::Debug)for(int i=0;i<std::min(int(debug.size()),visibleRows());i++){
+    if(menu.screen==Screen::Debug)for(int i=0;i<(webView?int(debug.size()):std::min(int(debug.size()),visibleRows()));i++){
       auto e=items.add<JsonObject>();e["index"]=i;e["label"]=debug[i];e["selected"]=false;}}
   doc["scroll_offset"]=scroll;auto controls=doc["controls"].to<JsonArray>();for(auto c:{"up","ok","down","back","refresh"})controls.add(c);
 }

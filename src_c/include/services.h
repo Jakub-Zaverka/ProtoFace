@@ -50,7 +50,7 @@ class Oled {
   int visibleRows()const{return std::max(1,64/lineHeight()-1);}
   String settingText(int,const Settings&)const;
   void render(Menu&,const Settings&,const String& clock,const std::vector<String>& debug);
-  void snapshot(JsonDocument&,Menu&,const Settings&,const String& clock,const std::vector<String>& debug);
+  void snapshot(JsonDocument&,Menu&,const Settings&,const String& clock,const std::vector<String>& debug,bool webView=false);
 };
 struct Perf {
   uint32_t start=0,last=0,reportAt=0,count=0,periods=0,sectionStart=0;
