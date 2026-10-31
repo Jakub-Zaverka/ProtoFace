@@ -69,6 +69,9 @@ void faceTests(){
   s.set(SpeakOverride,true);f.update(s,2,v,225,700,1);assert(f.regions[2].shown()==Asset::Speak);
   f.update(s,12,v,225,750,1);assert(f.regions[3].shown()==Asset::Clock);
   assert(f.requests[2].asset==Asset::None);
+  // Question owns the entire canvas even with Speak Override enabled.
+  f.update(s,3,v,225,775,1);assert(f.regions[3].shown()==Asset::QuestionFull);
+  assert(f.requests[0].asset==Asset::None&&f.requests[2].asset==Asset::None);
   // Fullscreen sleep blocks microphone/boop; leaving restores the face.
   f.update(s,9,v,225,800,1);assert(f.regions[3].shown()==Asset::Night);
   assert(f.requests[2].asset==Asset::None);
@@ -81,8 +84,13 @@ void faceTests(){
   for(int i=0;i<3;i++)assert(!f.regions[i].red);
   f.update(s,15,v,225,1000,1);
   for(int i=0;i<3;i++)assert(!f.regions[i].red);
-  Menu em;em.screen=Screen::Emotes;em.selected[1]=16;
-  assert(em.count()==18);em.action(Action::Ok);assert(em.activeEmote()==16);
+  assert(f.regions[2].shown()==Asset::Speak); // Same mouth override, standard color.
+  s.set(SpeakOverride,false);f.update(s,15,v,225,1050,1);
+  assert(f.regions[2].shown()==Asset::SadMouth);
+  f.update(s,17,v,225,1100,1);assert(f.regions[3].shown()==Asset::Danger);
+  assert(f.requests[0].asset==Asset::None&&f.requests[2].asset==Asset::None);
+  Menu em;em.screen=Screen::Emotes;em.selected[1]=17;
+  assert(em.count()==19);em.action(Action::Ok);assert(em.activeEmote()==17);
   em.action(Action::Back);em.action(Action::Down);em.action(Action::Ok);
   assert(em.screen==Screen::Main);
   // Blink only counts eligible ticks, and boop prevents blink.
@@ -120,6 +128,11 @@ void graphicsMathTests(){
   }
   assert(scalePanelColor(0,1)==0&&scalePanelColor(0xabcd,1)==0xabcd);
   assert(panelColor(255,0,0,1)==0xf800);
+  // Yellow must be R + physical G (packed in B after wiring compensation).
+  const uint16_t yellow=panelColor(255,255,0,1);
+  assert(yellow==0xf81f&&yellow!=panelColor(255,0,255,1));
+  for(float brightness:Brightness)
+    assert(scalePanelColor(yellow,brightness)==panelColor(255,255,0,brightness));
   assert(panelColor(0,255,0,1)==0x001f); // physical G/B swap
   assert(panelColor(0,0,255,1)==0x07e0);
   assert(canonicalColor(0xf800,1)==0xf800);

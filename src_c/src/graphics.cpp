@@ -139,18 +139,37 @@ bool Graphics::updateLayer(int i,Asset a,bool red,bool smooth,uint32_t now){
 void Graphics::dynamic(Layer& l,Asset a,const Face& face,const String& clock,uint32_t now){
   GFXcanvas16& c=*dynamicCanvas;c.fillScreen(0);uint16_t white=panelColor(255,255,255,assets.brightness);
   if(a==Asset::Clock){for(int i=0;i<5&&i<int(clock.length());i++)glyph(c,clock[i],3+i*12,9,2,white);}
-  else if(a==Asset::Annoyed){
+  else if(a==Asset::QuestionFull){
     uint16_t blue=panelColor(20,231,255,assets.brightness);
-    // Slant down toward the nose; panel mirroring supplies the opposite eye.
-    c.fillTriangle(2,3,29,10,5,13,blue);
-    c.fillTriangle(5,13,29,10,25,14,blue);
+    // A standalone symbol fills the panel height, with no facial features.
+    static const uint8_t questionRows[]={14,17,1,2,4,0,4};
+    for(int y=0;y<7;y++)for(int x=0;x<5;x++)
+      if(questionRows[y]&(1<<(4-x)))c.fillRect(22+x*4,2+y*4,4,4,blue);
   }
-  else if(a==Asset::Angry){
-    // Separate heavy brow slopes sharply toward the nose; leave a dark gap.
-    c.fillTriangle(2,0,29,6,29,8,white);
-    c.fillTriangle(2,0,2,2,29,8,white);
-    c.fillTriangle(3,6,26,11,5,15,white);
-    c.fillTriangle(5,15,26,11,24,15,white);
+  else if(a==Asset::Angry||a==Asset::Annoyed){
+    uint16_t color=a==Asset::Annoyed?panelColor(20,231,255,assets.brightness):white;
+    if(a==Asset::Angry){
+      // Comic anger hash above the eye, replacing the eyebrow.
+      c.drawLine(22,0,20,7,color);c.drawLine(23,0,21,7,color);
+      c.drawLine(28,0,26,7,color);c.drawLine(29,0,27,7,color);
+      c.fillRect(18,2,13,2,color);c.fillRect(17,5,13,2,color);
+    }else{
+      // Annoyed keeps its blue V brow.
+      c.fillTriangle(2,0,8,0,29,10,color);
+      c.fillTriangle(2,0,29,10,4,4,color);
+    }
+    // Leave a dark separation between brow and narrowed eye.
+    c.fillTriangle(4,8,25,13,6,15,color);
+    c.fillTriangle(6,15,25,13,23,15,color);
+  }
+  else if(a==Asset::Danger){
+    uint16_t red=panelColor(255,0,0,assets.brightness);
+    // Logical yellow; panelColor applies the required physical G/B swap once.
+    uint16_t yellow=panelColor(255,255,0,assets.brightness);
+    c.fillTriangle(31,0,9,30,54,30,red);
+    c.fillTriangle(31,6,15,27,48,27,0);
+    c.fillRect(29,11,5,10,yellow);
+    c.fillRect(29,24,5,3,yellow);
   }
   else if(a==Asset::Night){
     c.fillCircle(19,15,11,panelColor(255,220,100,assets.brightness));
@@ -212,6 +231,7 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
       dynamic(layers[i],a,face,clock,now);lastClock=clock.c_str();
     }
     if(((a==Asset::Angry||a==Asset::Annoyed)&&changed)||a==Asset::Night)dynamic(layers[i],a,face,clock,now);
+    if((a==Asset::QuestionFull||a==Asset::Danger)&&changed)dynamic(layers[i],a,face,clock,now);
     if(a==Asset::Name&&changed)dynamic(layers[i],a,face,clock,now);
     if(a==Asset::Slots&&(changed||face.slots.status.spinning||face.slots.celebrating(now)||
        lastCelebrating!=face.slots.celebrating(now)||lastSymbols!=face.slots.status.symbols||lastSpinning!=face.slots.status.spinning)){
@@ -235,7 +255,7 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
       if(!panel.contains(destX,destY))continue;
       uint16_t color=l.bitmap.pixels[yy*w+xx];
       if(color){if(l.red)color=panelColor(255,0,0,assets.brightness);
-        else if(rainbow)color=wheel[(localX*10+yy*16+phase*8)&255];}
+        else if(rainbow&&l.shown!=Asset::Danger)color=wheel[(localX*10+yy*16+phase*8)&255];}
       frame[destY*128+destX]=scalePanelColor(color,Brightness[settings.brightness]);
     }
   }

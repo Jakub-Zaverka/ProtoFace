@@ -79,7 +79,7 @@ int Menu::action(Action a) {
 const char* assetName(Asset a){
   static const char* names[]={"","eye","eye_blink","eye_open","nose","mouth",
     "mouth_speak","cross","hearth","question","flat_mouth","sad_eye",
-    "sad_mouth","blep","sleep","u","wwww","uwu_text","","","","","","",""};
+    "sad_mouth","blep","sleep","u","wwww","uwu_text","","","","","","","","",""};
   return names[int(a)];
 }
 bool Region::update(Request r,uint32_t now,bool smooth,MorphProbe probe,void* context,int width,int height) {
@@ -115,7 +115,7 @@ void Face::update(const Settings& s,int menu,const Sample& v,int threshold,uint3
     case 0:req(0,Asset::Hearth);break;
     case 1:req(0,Asset::Blink);req(2,Asset::Flat);break;
     case 2:req(0,Asset::SadEye);req(2,Asset::SadMouth);break;
-    case 3:req(0,Asset::Question);break;
+    case 3:req(3,Asset::QuestionFull);break;
     case 4:req(0,Asset::Cross);break;
     case 5:req(0,Asset::Open);req(2,Asset::Speak);break;
     case 6:req(0,Asset::U);req(1,Asset::Blank);req(2,Asset::W);break;
@@ -127,8 +127,9 @@ void Face::update(const Settings& s,int menu,const Sample& v,int threshold,uint3
     case 12:req(3,Asset::Clock);break;
     case 13:req(3,Asset::Name);break;
     case 14:req(3,Asset::Slots);break;
-    case 15:req(0,Asset::Annoyed);req(2,Asset::Flat);break;
+    case 15:req(0,Asset::Annoyed);req(2,Asset::SadMouth);break;
     case 16:req(0,Asset::Angry,1,true);req(1,Asset::Nose,1,true);req(2,Asset::SadMouth,1,true);break;
+    case 17:req(3,Asset::Danger);break;
   }
   bool whole=regions[3].active||requests[3].asset!=Asset::None;
   if((menu<0||s.get(SpeakOverride))&&v.micValid&&!whole){

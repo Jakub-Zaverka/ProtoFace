@@ -74,7 +74,7 @@ enum class Screen { Main, MainScreen, Emotes, Detail, Settings, Debug };
 inline constexpr const char* MainItems[] = {"Emotes","Settings","Debug"};
 inline constexpr const char* EmoteItems[] = {"Hearth","Narrow","Sad","Question",
   "Cross","Open eye","UwU","UwU Full","OwO","Sleep","Blep","Dead",
-  "Clock","Name","Slots","Annoyed","Angry","Back"};
+  "Clock","Name","Slots","Annoyed","Angry","Danger","Back"};
 constexpr int EmoteCount=sizeof(EmoteItems)/sizeof(EmoteItems[0]);
 inline constexpr const char* SettingItems[] = {"Display","Brightness","Font","Fan",
   "Boop","Boop Calibrate","Boop Rainbow","Rainbow Override","Mic",
@@ -107,7 +107,7 @@ struct Menu {
 };
 enum class Asset { None, Eye, Blink, Open, Nose, Mouth, Speak, Cross,
   Hearth, Question, Flat, SadEye, SadMouth, Blep, Sleep, U, W, UwuFull,
-  Blank, Clock, Name, Slots, Annoyed, Night, Angry };
+  Blank, Clock, Name, Slots, Annoyed, Night, Angry, QuestionFull, Danger };
 const char* assetName(Asset a);
 struct Request { Asset asset=Asset::None; int duration=0; bool red=false; };
 using MorphProbe = bool (*)(void*,Asset,Asset,int,int);
