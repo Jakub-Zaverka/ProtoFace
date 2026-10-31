@@ -6,7 +6,7 @@ UC01-UC16. Puvodni Python firmware zustava v `../src/`.
 
 ## Co je preneseno
 
-- HUB75 128x32, obe sady regionu, zrcadleni, RGB565, G/B swap a jas.
+- HUB75 128x32, obe sady regionu, zrcadleni, standardni RGB565 a jas.
 - Vsech 18 dostupnych menu emotes vcetne UwU/OwO, Clock, ZTRACENY s puvodnim
   znakem Y s carkou a Slots; puvodni obrazky i fontove tabulky.
 - BMP loader (nekomprimovane 1/4/8/24/32 bit), sdilena cache predgenerovanych
@@ -415,4 +415,6 @@ APDS po prvnim platnem cteni sbira 3 s data bez aktivace boop (vcetne Slots). Po
 
 Question vyuziva cely panel 64x32: samostatny velky modry otaznik bez obliceje. Zachovava beznou modrou; fullscreen ma prednost pred mikrofonem a pohybem.
 
-Danger je fullscreen cerveny trojuhelnik se zlutym vykricnikem (logicke RGB 255,255,0, s jednou kompenzaci fyzickeho G/B zapojeni). Zachovava tyto barvy i pri Rainbow Override.
+Danger je fullscreen cerveny trojuhelnik se zlutym vykricnikem (logicke RGB 255,255,0, bez prohazovani G/B). Zachovava tyto barvy i pri Rainbow Override.
+
+Barvy pouzivaji standardni RGB565; drivejsi G/B swap menil zlutou na fialovou. Sleep hvezdy jsou ciste bile a neutralni odstiny sdileji kvantizaci kanalu pri stmivani, aby na 2bit panelu nezustaval zeleny dobeh.

@@ -123,21 +123,28 @@ void graphicsMathTests(){
   for(float brightness:Brightness){
     assert(scalePanelColor(0xffff,brightness)==panelColor(255,255,255,brightness));
     assert(scalePanelColor(0xf800,brightness)==panelColor(255,0,0,brightness));
-    assert(scalePanelColor(0x001f,brightness)==panelColor(0,255,0,brightness));
-    assert(scalePanelColor(0x07e0,brightness)==panelColor(0,0,255,brightness));
+    assert(scalePanelColor(0x07e0,brightness)==panelColor(0,255,0,brightness));
+    assert(scalePanelColor(0x001f,brightness)==panelColor(0,0,255,brightness));
   }
   assert(scalePanelColor(0,1)==0&&scalePanelColor(0xabcd,1)==0xabcd);
   assert(panelColor(255,0,0,1)==0xf800);
-  // Yellow must be R + physical G (packed in B after wiring compensation).
+  // Standard RGB565: yellow is red + green, never red + blue.
   const uint16_t yellow=panelColor(255,255,0,1);
-  assert(yellow==0xf81f&&yellow!=panelColor(255,0,255,1));
+  assert(yellow==0xffe0&&yellow!=panelColor(255,0,255,1));
   for(float brightness:Brightness)
     assert(scalePanelColor(yellow,brightness)==panelColor(255,255,0,brightness));
-  assert(panelColor(0,255,0,1)==0x001f); // physical G/B swap
-  assert(panelColor(0,0,255,1)==0x07e0);
+  assert(panelColor(0,255,0,1)==0x07e0);
+  assert(panelColor(0,0,255,1)==0x001f);
+  // Every star fade step, at every brightness, has equal visible RGB planes.
+  for(float brightness:Brightness)for(int step=0;step<=1600;step++){
+    uint16_t c=scalePanelColor(panelColor(255,255,255,step/1600.f),brightness);
+    assert(((c>>11)&31)==(c&31));assert(((c>>6)&31)==(c&31));
+    // Protomatter uses the top two bits of each channel.
+    assert((c>>14)==((c>>9)&3)&&((c>>9)&3)==((c>>3)&3));
+  }
   assert(canonicalColor(0xf800,1)==0xf800);
   assert(transitionStep(0,7)==0&&transitionStep(100,7)==3&&transitionStep(200,7)==6&&transitionStep(999,7)==6);
-  assert(panelColor(255,255,255,.5f)==((15<<11)|(31<<5)|15));
+  assert(panelColor(255,255,255,.5f)==((15<<11)|(30<<5)|15));
 }
 void regionTransitionTests(){
   auto probe=[](void*,Asset a,Asset b,int,int){return a!=b&&a!=Asset::None&&b!=Asset::None;};

@@ -140,7 +140,7 @@ struct Face {
   void animate(const Settings&,uint32_t now);
 };
 uint16_t panelColor(uint8_t r,uint8_t g,uint8_t b,float brightness);
-// Scale an already panel-mapped RGB565 value without swapping G/B again.
+// Scale standard RGB565, preserving neutral grays during fading.
 uint16_t scalePanelColor(uint16_t color,float brightness);
 uint16_t canonicalColor(uint16_t rgb565,float brightness);
 int transitionStep(uint32_t elapsed,size_t frames);

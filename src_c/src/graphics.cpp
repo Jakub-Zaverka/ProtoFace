@@ -164,7 +164,7 @@ void Graphics::dynamic(Layer& l,Asset a,const Face& face,const String& clock,uin
   }
   else if(a==Asset::Danger){
     uint16_t red=panelColor(255,0,0,assets.brightness);
-    // Logical yellow; panelColor applies the required physical G/B swap once.
+    // Standard RGB: red + green produces yellow. No G/B swap.
     uint16_t yellow=panelColor(255,255,0,assets.brightness);
     c.fillTriangle(31,0,9,30,54,30,red);
     c.fillTriangle(31,6,15,27,48,27,0);
@@ -179,7 +179,7 @@ void Graphics::dynamic(Layer& l,Asset a,const Face& face,const String& clock,uin
       // A dark pause between gentle fade-in/out cycles, staggered per star.
       uint32_t t=(now+uint32_t(i)*937)%4800;
       float glow=t<1600?t/1600.f:t<3200?(3200-t)/1600.f:0.f;
-      uint16_t color=panelColor(200,220,255,assets.brightness*glow);
+      uint16_t color=panelColor(255,255,255,assets.brightness*glow);
       int x=stars[i][0],y=stars[i][1];
       c.drawPixel(x,y,color);
       if(i%2==0){c.drawFastHLine(x-1,y,3,color);c.drawFastVLine(x,y-1,3,color);}

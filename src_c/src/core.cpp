@@ -175,12 +175,17 @@ void Face::animate(const Settings& s,uint32_t now){
   regions[2].current=regions[2].active?Asset::Speak:Asset::None;
 }
 uint16_t panelColor(uint8_t r,uint8_t g,uint8_t b,float scale){
-  std::swap(g,b);int rr=int((r>>3)*scale),gg=int((g>>2)*scale),bb=int((b>>3)*scale);
+  int rr=int((r>>3)*scale),gg=int((g>>2)*scale),bb=int((b>>3)*scale);
+  // Keep neutral colors neutral at the matrix's low bit depth. RGB565's
+  // extra green bit must not let green survive after red/blue fade out.
+  if(r==g&&g==b)gg=(rr<<1)|(rr>>4);
   return uint16_t((rr<<11)|(gg<<5)|bb);
 }
 uint16_t scalePanelColor(uint16_t c,float scale){
-  return uint16_t((int(((c>>11)&31)*scale)<<11)|
-                  (int(((c>>5)&63)*scale)<<5)|int((c&31)*scale));
+  int r=(c>>11)&31,g=(c>>5)&63,b=c&31;
+  int rr=int(r*scale),gg=int(g*scale),bb=int(b*scale);
+  if(r==b&&(g>>1)==r)gg=(rr<<1)|(rr>>4);
+  return uint16_t((rr<<11)|(gg<<5)|bb);
 }
 uint16_t canonicalColor(uint16_t c,float scale){return panelColor(((c>>11)&31)*255/31,((c>>5)&63)*255/63,(c&31)*255/31,scale);}
 int transitionStep(uint32_t elapsed,size_t frames){return frames?int(std::min<uint32_t>(elapsed,200)*(frames-1)/200):0;}
