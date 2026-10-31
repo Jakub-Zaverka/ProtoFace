@@ -422,3 +422,5 @@ Barvy pouzivaji standardni RGB565; drivejsi G/B swap menil zlutou na fialovou. S
 ### Prechody vsech menu emotes
 
 Smooth Transitions nyni doplnuje 200ms presun pixelu celeho skutecne zobrazeneho snimku pri kazde zmene menu emote, vcetne navratu na vychozi oblicej. Pokryva Angry, Annoyed, Question, Danger, Sleep, Name, Clock, Slots a UwU Full i kombinace mezi nimi. Pri preruseni vychazi z aktualniho zobrazeneho snimku. Dynamicke animace bezi dal. Puvodni MPH morphy zustavaji; nove fullscreen prechody nevyzaduji dalsi filesystem assety. Pixely se paruji s nejblizsim volnym cilem stejne jako v MPH generatoru, kazdy panel samostatne; neparove body postupne zhasnou/rozsviti se. Pohybove zaznamy vznikaji jednou pri prepnuti v RAM, takze funguji i pro aktualni hodiny a hvezdy. Vypnutim Smooth Transitions se presun vypne.
+
+Sad zachovava puvodni oko; staticka slza se pri kresleni nahradi dvema modrymi kapkami stekajicimi shora dolu. Druha je blize nosu a zacina o 1 s pozdeji. Cyklus trva 2,4 s (1,6 s pohyb, 0,8 s pauza); pri novem vyberu Sad zacina znovu. Zdrojove BMP/MPH zustavaji kompatibilni.

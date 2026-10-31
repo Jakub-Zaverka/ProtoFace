@@ -185,6 +185,13 @@ uint16_t blendPanelColor(uint16_t from,uint16_t to,uint32_t elapsed){
   if(neutral(from)&&neutral(to))g=(r<<1)|(r>>4);
   return uint16_t((r<<11)|(g<<5)|b);
 }
+int sadTearY(uint32_t elapsed,int tear){
+  uint32_t delay=tear?1000:0;
+  if(elapsed<delay)return -1;
+  uint32_t t=(elapsed-delay)%2400;
+  if(t>=1600)return -1;
+  return (tear?5:8)+int(t*13/1600);
+}
 std::vector<PixelMove> buildPixelMoves(const uint16_t* from,const uint16_t* to,
                                      int width,int height,int panelWidth){
   struct Point {uint8_t x,y;uint16_t color;};

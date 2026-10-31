@@ -139,6 +139,8 @@ struct MenuTransition {
   }
 };
 uint16_t blendPanelColor(uint16_t from,uint16_t to,uint32_t elapsed);
+// Returns the tear tip row, or -1 during its initial delay / cycle pause.
+int sadTearY(uint32_t elapsed,int tear);
 struct PixelMove { uint8_t x,y,toX,toY; uint16_t color,toColor; };
 std::vector<PixelMove> buildPixelMoves(const uint16_t* from,const uint16_t* to,
                                      int width,int height,int panelWidth);

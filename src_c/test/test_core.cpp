@@ -118,6 +118,12 @@ void faceTests(){
   v.mic=0;f.update(s,-1,v,225,30,1);assert(f.regions[2].active);
 }
 void graphicsMathTests(){
+  assert(sadTearY(0,0)==8&&sadTearY(0,1)==-1);
+  assert(sadTearY(999,1)==-1&&sadTearY(1000,1)==5);
+  assert(sadTearY(800,0)>sadTearY(0,0));
+  assert(sadTearY(1800,1)>sadTearY(1000,1));
+  assert(sadTearY(1600,0)==-1&&sadTearY(2399,0)==-1);
+  assert(sadTearY(2400,0)==8&&sadTearY(3400,1)==5);
   std::array<uint16_t,16> from{},to{},out{};
   from[0]=0xf800;to[3]=0xf800;
   auto moves=buildPixelMoves(from.data(),to.data(),8,2,4);

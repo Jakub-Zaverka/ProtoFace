@@ -139,6 +139,23 @@ bool Graphics::updateLayer(int i,Asset a,bool red,bool smooth,uint32_t now){
 void Graphics::dynamic(Layer& l,Asset a,const Face& face,const String& clock,uint32_t now){
   GFXcanvas16& c=*dynamicCanvas;c.fillScreen(0);uint16_t white=panelColor(255,255,255,assets.brightness);
   if(a==Asset::Clock){for(int i=0;i<5&&i<int(clock.length());i++)glyph(c,clock[i],3+i*12,9,2,white);}
+  else if(a==Asset::SadEye){
+    auto eye=assets.image(Asset::SadEye);
+    // Original eye occupies rows 0..7; the baked tear below is replaced.
+    if(eye)for(int y=0;y<std::min(8,eye->height);y++)
+      for(int x=0;x<std::min(32,eye->width);x++)c.drawPixel(x,y,eye->pixels[y*eye->width+x]);
+    uint16_t blue=panelColor(20,231,255,assets.brightness);
+    for(int tear=0;tear<2;tear++){
+      int y=sadTearY(uint32_t(now-l.start),tear);if(y<0)continue;
+      int x=tear?16:26;
+      // Pointed leading neck and rounded lower droplet; clipped at eye boundary.
+      for(int row=0;row<6;row++){
+        int width=row==0||row==5?1:row==1?3:5;
+        int yy=y+row;if(yy>=16)continue;
+        c.drawFastHLine(x-width/2,yy,width,blue);
+      }
+    }
+  }
   else if(a==Asset::QuestionFull){
     uint16_t blue=panelColor(20,231,255,assets.brightness);
     // A standalone symbol fills the panel height, with no facial features.
@@ -237,6 +254,7 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
     if(a==Asset::Clock&&(changed||lastClock!=clock.c_str())){
       dynamic(layers[i],a,face,clock,now);lastClock=clock.c_str();
     }
+    if(a==Asset::SadEye)dynamic(layers[i],a,face,clock,now);
     if(((a==Asset::Angry||a==Asset::Annoyed)&&changed)||a==Asset::Night)dynamic(layers[i],a,face,clock,now);
     if((a==Asset::QuestionFull||a==Asset::Danger)&&changed)dynamic(layers[i],a,face,clock,now);
     if(a==Asset::Name&&changed)dynamic(layers[i],a,face,clock,now);
