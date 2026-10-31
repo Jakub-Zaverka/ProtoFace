@@ -22,6 +22,18 @@ std::array<uint8_t,9> Settings::encode() const {
 }
 int BoopTracker::update(int value,bool valid,uint32_t now,bool freeze) {
   auto trim=[&] {while(!samples.empty() && uint32_t(now-samples.front().first)>1000) samples.pop_front();};
+  if(!calibrated){
+    if(!valid){
+      collecting=false;calibrationSum=calibrationCount=0;samples.clear();
+      return threshold;
+    }
+    if(!collecting){collecting=true;calibrationStart=now;}
+    calibrationSum+=value;++calibrationCount;
+    trim();samples.push_back({now,value});
+    threshold=std::min(255,int(calibrationSum/calibrationCount)+15);
+    if(uint32_t(now-calibrationStart)>=StartupMs)calibrated=true;
+    return threshold;
+  }
   if(!valid){trim();return threshold;}
   bool paused=freeze||(frozen&&before(now,frozenUntil));
   if(!paused)trim();
@@ -33,14 +45,18 @@ int BoopTracker::update(int value,bool valid,uint32_t now,bool freeze) {
   else samples.push_back({now,value});
   return threshold;
 }
-void BoopTracker::calibrate(int v,bool valid){samples.clear();frozen=false;threshold=valid?std::min(255,v+15):225;}
+void BoopTracker::calibrate(int v,bool valid){
+  samples.clear();frozen=false;threshold=valid?std::min(255,v+15):225;
+  // Manual calibration does not bypass the startup collection window.
+  if(!calibrated){collecting=false;calibrationSum=calibrationCount=0;}
+}
 bool decode(const uint8_t* d,size_t n,Input& out) {
   if(n!=7&&n!=8)return false;
   out.counter=uint32_t(d[0])|(uint32_t(d[1])<<8)|(uint32_t(d[2])<<16)|(uint32_t(d[3])<<24);
   out.up=d[4];out.down=d[5];out.ok=d[6];out.back=n==8&&d[7];return true;
 }
 int Menu::list()const{return screen==Screen::Main?0:screen==Screen::Emotes?1:screen==Screen::Settings?2:-1;}
-int Menu::count()const{int l=list();return l==0?3:l==1?16:l==2?SettingCount:0;}
+int Menu::count()const{int l=list();return l==0?3:l==1?EmoteCount:l==2?SettingCount:0;}
 const char* Menu::item(int i)const{int l=list();return l==0?MainItems[i]:l==1?EmoteItems[i]:SettingItems[i];}
 const char* Menu::screenName()const{
   static const char* names[]={"main_menu","main_screen","emotes_menu","emote_detail","settings_menu","debug_menu"};
@@ -55,7 +71,7 @@ int Menu::action(Action a) {
   if(a==Action::Down)i=(i+1)%count();
   if(a!=Action::Ok)return -1;
   if(l==0){screen=i==0?Screen::Emotes:i==1?Screen::Settings:Screen::Debug;}
-  else if(l==1){if(i==15)screen=Screen::Main;else{emote=i;screen=Screen::Detail;}}
+  else if(l==1){if(i==EmoteCount-1)screen=Screen::Main;else{emote=i;screen=Screen::Detail;}}
   else if(i==BackSetting)screen=Screen::Main;
   else return i;
   return -1;
@@ -63,7 +79,7 @@ int Menu::action(Action a) {
 const char* assetName(Asset a){
   static const char* names[]={"","eye","eye_blink","eye_open","nose","mouth",
     "mouth_speak","cross","hearth","question","flat_mouth","sad_eye",
-    "sad_mouth","blep","sleep","u","wwww","uwu_text","","","",""};
+    "sad_mouth","blep","sleep","u","wwww","uwu_text","","","","","","",""};
   return names[int(a)];
 }
 bool Region::update(Request r,uint32_t now,bool smooth,MorphProbe probe,void* context,int width,int height) {
@@ -105,17 +121,19 @@ void Face::update(const Settings& s,int menu,const Sample& v,int threshold,uint3
     case 6:req(0,Asset::U);req(1,Asset::Blank);req(2,Asset::W);break;
     case 7:req(3,Asset::UwuFull);break;
     case 8:req(0,Asset::Open);req(1,Asset::Blank);req(2,Asset::W);break;
-    case 9:req(0,Asset::Sleep);req(2,Asset::Flat);break;
+    case 9:req(3,Asset::Night);break;
     case 10:req(2,Asset::Blep);break;
     case 11:req(0,Asset::Cross,1,true);req(1,Asset::Nose,1,true);req(2,Asset::SadMouth,1,true);break;
     case 12:req(3,Asset::Clock);break;
     case 13:req(3,Asset::Name);break;
     case 14:req(3,Asset::Slots);break;
+    case 15:req(0,Asset::Annoyed);req(2,Asset::Flat);break;
+    case 16:req(0,Asset::Angry,1,true);req(1,Asset::Nose,1,true);req(2,Asset::SadMouth,1,true);break;
   }
   bool whole=regions[3].active||requests[3].asset!=Asset::None;
   if((menu<0||s.get(SpeakOverride))&&v.micValid&&!whole){
     if(v.mic>=5||(v.mic>3&&speaking&&before(now,speakUntil))){speakUntil=now+200;speaking=true;}
-    if(speaking&&before(now,speakUntil))req(2,Asset::Speak,6);
+    if(speaking&&before(now,speakUntil))req(2,Asset::Speak,6,menu==16);
   }
   if(speaking&&!before(now,speakUntil))speaking=false;
   if(menu<0&&v.proxValid&&!whole&&v.proximity>threshold)req(0,Asset::Open,5);
@@ -134,7 +152,7 @@ void Face::update(const Settings& s,int menu,const Sample& v,int threshold,uint3
       speakTarget=target;
       animate(s,now);
       regions[i].active=target||speakLevel>0;regions[i].current=regions[i].active?Asset::Speak:Asset::None;
-      regions[i].red=false;regions[i].elapsed=0;regions[i].duration=requests[i].duration;
+      regions[i].red=requests[i].red;regions[i].elapsed=0;regions[i].duration=requests[i].duration;
       started|=start;
     }else{
       if(i==2)speakManaged=false;
@@ -158,6 +176,10 @@ void Face::animate(const Settings& s,uint32_t now){
 uint16_t panelColor(uint8_t r,uint8_t g,uint8_t b,float scale){
   std::swap(g,b);int rr=int((r>>3)*scale),gg=int((g>>2)*scale),bb=int((b>>3)*scale);
   return uint16_t((rr<<11)|(gg<<5)|bb);
+}
+uint16_t scalePanelColor(uint16_t c,float scale){
+  return uint16_t((int(((c>>11)&31)*scale)<<11)|
+                  (int(((c>>5)&63)*scale)<<5)|int((c&31)*scale));
 }
 uint16_t canonicalColor(uint16_t c,float scale){return panelColor(((c>>11)&31)*255/31,((c>>5)&63)*255/63,(c&31)*255/31,scale);}
 int transitionStep(uint32_t elapsed,size_t frames){return frames?int(std::min<uint32_t>(elapsed,200)*(frames-1)/200):0;}

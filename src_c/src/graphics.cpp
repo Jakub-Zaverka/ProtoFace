@@ -86,7 +86,9 @@ MorphRef AssetStore::morph(Asset a,Asset b,int width,int height){
   if(morphs.size()>=6)morphs.clear();morphs[key]=result;return {result,rev};
 }
 bool Graphics::begin(const Settings& s){
-  end();assets.brightness=Brightness[s.brightness];
+  // Cache full-intensity pixels; runtime brightness is applied to the final frame.
+  // Reinitializing Protomatter on S3 leaks its DMA channel.
+  (void)s;end();assets.brightness=1.f;
   // MatrixPortal S3 rev B/C pin map from Adafruit's official simple example.
   static uint8_t rgb[]={42,41,40,38,39,37},addr[]={45,36,48,35};
   matrix.reset(new Adafruit_Protomatter(128,2,1,rgb,4,addr,2,47,14,true));
@@ -137,6 +139,33 @@ bool Graphics::updateLayer(int i,Asset a,bool red,bool smooth,uint32_t now){
 void Graphics::dynamic(Layer& l,Asset a,const Face& face,const String& clock,uint32_t now){
   GFXcanvas16& c=*dynamicCanvas;c.fillScreen(0);uint16_t white=panelColor(255,255,255,assets.brightness);
   if(a==Asset::Clock){for(int i=0;i<5&&i<int(clock.length());i++)glyph(c,clock[i],3+i*12,9,2,white);}
+  else if(a==Asset::Annoyed){
+    uint16_t blue=panelColor(20,231,255,assets.brightness);
+    // Slant down toward the nose; panel mirroring supplies the opposite eye.
+    c.fillTriangle(2,3,29,10,5,13,blue);
+    c.fillTriangle(5,13,29,10,25,14,blue);
+  }
+  else if(a==Asset::Angry){
+    // Separate heavy brow slopes sharply toward the nose; leave a dark gap.
+    c.fillTriangle(2,0,29,6,29,8,white);
+    c.fillTriangle(2,0,2,2,29,8,white);
+    c.fillTriangle(3,6,26,11,5,15,white);
+    c.fillTriangle(5,15,26,11,24,15,white);
+  }
+  else if(a==Asset::Night){
+    c.fillCircle(19,15,11,panelColor(255,220,100,assets.brightness));
+    c.fillCircle(24,11,10,0);
+    static const uint8_t stars[][2]={{38,5},{54,10},{43,19},{57,26},{7,27}};
+    for(int i=0;i<5;i++){
+      // A dark pause between gentle fade-in/out cycles, staggered per star.
+      uint32_t t=(now+uint32_t(i)*937)%4800;
+      float glow=t<1600?t/1600.f:t<3200?(3200-t)/1600.f:0.f;
+      uint16_t color=panelColor(200,220,255,assets.brightness*glow);
+      int x=stars[i][0],y=stars[i][1];
+      c.drawPixel(x,y,color);
+      if(i%2==0){c.drawFastHLine(x-1,y,3,color);c.drawFastVLine(x,y-1,3,color);}
+    }
+  }
   else if(a==Asset::Name){const uint8_t text[]={'Z','T','R','A','C','E','N',221};for(int i=0;i<8;i++)glyph(c,text[i],5+i*7,12,1,white);}
   else{
     const auto& machine=face.slots;
@@ -166,7 +195,8 @@ void Graphics::dynamic(Layer& l,Asset a,const Face& face,const String& clock,uin
     c.drawPixel(1,15,white);c.drawFastVLine(2,14,3,white);
     c.drawPixel(62,15,white);c.drawFastVLine(61,14,3,white);
   }
-  std::copy(c.getBuffer(),c.getBuffer()+2048,l.bitmap.pixels.begin());
+  for(int y=0;y<l.bitmap.height;y++)
+    std::copy_n(c.getBuffer()+y*64,l.bitmap.width,l.bitmap.pixels.begin()+y*l.bitmap.width);
 }
 void Graphics::render(const Face& face,const Settings& settings,uint32_t now,const String& clock,bool logicalTick){
   if(!matrix)return;
@@ -181,6 +211,7 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
     if(a==Asset::Clock&&(changed||lastClock!=clock.c_str())){
       dynamic(layers[i],a,face,clock,now);lastClock=clock.c_str();
     }
+    if(((a==Asset::Angry||a==Asset::Annoyed)&&changed)||a==Asset::Night)dynamic(layers[i],a,face,clock,now);
     if(a==Asset::Name&&changed)dynamic(layers[i],a,face,clock,now);
     if(a==Asset::Slots&&(changed||face.slots.status.spinning||face.slots.celebrating(now)||
        lastCelebrating!=face.slots.celebrating(now)||lastSymbols!=face.slots.status.symbols||lastSpinning!=face.slots.status.spinning)){
@@ -195,17 +226,17 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
     if((whole&&idx!=3)||(!whole&&idx==3))continue;
     auto& l=layers[idx];int w=l.bitmap.width,h=l.bitmap.height;
     const auto& panel=Panels[side];
-    int sourceX=idx==0?31:0;int baseX=x[idx],baseY=y[idx];
-    if(!panel.mirrorFaceX)baseX=sourceX+x[idx]-(PanelWidth-sourceX-w);
+    int sourceX=idx==0?31:0;int baseX=whole?0:x[idx],baseY=whole?0:y[idx];
+    if(!whole&&!panel.mirrorFaceX)baseX=sourceX+x[idx]-(PanelWidth-sourceX-w);
     for(int yy=0;yy<h;yy++)for(int xx=0;xx<w;xx++){
       int localX=panel.pixelX(xx,w,whole);
       int destX=panel.offsetX+baseX+localX,destY=baseY+yy;
       // Independent physical viewports: motion must not spill onto the other side.
       if(!panel.contains(destX,destY))continue;
       uint16_t color=l.bitmap.pixels[yy*w+xx];
-      if(color){if(rainbow)color=wheel[(localX*10+yy*16+phase*8)&255];
-        else if(l.red)color=panelColor(255,0,0,assets.brightness);}
-      frame[destY*128+destX]=color;
+      if(color){if(l.red)color=panelColor(255,0,0,assets.brightness);
+        else if(rainbow)color=wheel[(localX*10+yy*16+phase*8)&255];}
+      frame[destY*128+destX]=scalePanelColor(color,Brightness[settings.brightness]);
     }
   }
   if(force||frame!=previous){std::copy(frame.begin(),frame.end(),matrix->getBuffer());matrix->show();previous=frame;force=false;}

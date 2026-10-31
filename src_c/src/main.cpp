@@ -45,6 +45,7 @@ AnimationInput animationInput(){
   input.settings=settings;input.samples=samples;input.sampledAt=sampledAt;
   input.menuEmote=oled.ready()?menu.activeEmote():-1;
   input.boopThreshold=tracker.threshold;
+  input.samples.proxValid=input.samples.proxValid&&tracker.ready();
   input.displayRevision=displayRevision;input.transitionResetRevision=transitionResetRevision;
   std::snprintf(input.clock,sizeof(input.clock),"%s",clockText().c_str());
   return input;
@@ -174,7 +175,7 @@ void setSetting(int index){
     log("HW Reset requested; restarting in 300 ms");
     return;
   }
-  if(index==1){settings.brightness=(settings.brightness+1)%5;++displayRevision;}
+  if(index==1){settings.brightness=(settings.brightness+1)%5;}
   else if(index==2){settings.font=(settings.font+1)%3;oled.font(settings.font);}
   else if(index==3){settings.fan=(settings.fan+1)%3;applyFan();}
   else if(index==5){tracker.calibrate(samples.proximity,samples.proxValid);return;}
@@ -225,7 +226,7 @@ void updateDebug(){
   debug.push_back(samples.motionValid?String("Acc: ")+String(samples.dx,2)+","+String(samples.dy,2):String("Acc: --"));
   debug.push_back(samples.micValid?String("Mic: ")+String(samples.mic,2):String("Mic: --"));
   debug.push_back(samples.proxValid?String("APDS: ")+samples.proximity:String("APDS: --"));
-  debug.push_back(String("Boop T: ")+tracker.threshold);
+  debug.push_back(String("Boop T: ")+tracker.threshold+(tracker.ready()?"":" (calibrating)"));
   debug.push_back(String("Loop: ")+String(perf.snapshot["loop_avg_ms"].as<float>(),1)+"/"+String(perf.snapshot["loop_max_ms"].as<float>(),1)+"ms");
   debug.push_back(String("Work: ")+String(perf.snapshot["work_avg_ms"].as<float>(),1)+"ms "+String(perf.snapshot["load_pct"].as<float>(),0)+"%");
   debug.push_back(String("Mem: ")+perf.snapshot["mem_free"].as<unsigned long>()+"B");

@@ -30,16 +30,31 @@ void inputTests(){
   assert(m.screen==Screen::Settings);assert(m.action(Action::Ok)==0);
 }
 void boopTests(){
-  BoopTracker t;assert(t.update(100,true,0,false)==225);
-  assert(t.update(100,true,50,false)==115);
-  assert(t.update(116,true,100,false)==115); // spike is not learned
-  assert(t.update(200,true,500,false)==115);
-  assert(t.update(0,false,700,false)==115);
-  assert(t.update(100,true,1101,false)==115);
-  assert(t.update(100,true,1151,false)==115);
-  t.calibrate(250,true);assert(t.threshold==255);t.calibrate(0,false);assert(t.threshold==225);
-  assert(t.update(225,true,0xfffffff0u,false)==225);
-  assert(t.update(240,true,20,false)==240); // equality is not a spike
+  BoopTracker t;
+  t.update(0,false,10000,false);assert(!t.ready());
+  // All startup data counts, including spikes; no boop freeze during learning.
+  t.update(100,true,11000,true);assert(!t.ready());
+  t.update(200,true,12000,true);t.update(100,true,13999,true);
+  assert(!t.ready());t.update(100,true,14000,true);
+  assert(t.ready()&&t.threshold==140);
+  // Rolling normalization remains active after startup.
+  t.update(100,true,15050,false);t.update(100,true,15100,false);
+  assert(t.threshold==115);
+  t.update(200,true,15150,false);assert(t.threshold==115);
+  t.update(200,true,15600,false);assert(t.threshold==115);
+  t.update(100,true,16200,false);assert(t.threshold==115);
+  t.update(80,true,17300,false);t.update(80,true,17350,false);
+  assert(t.threshold==95);
+  t.calibrate(250,true);assert(t.ready()&&t.threshold==255);
+  t.calibrate(0,false);assert(t.threshold==225);
+  BoopTracker interrupted;interrupted.update(100,true,0,false);
+  interrupted.update(0,false,2000,false);interrupted.update(100,true,3000,false);
+  interrupted.update(100,true,5999,false);assert(!interrupted.ready());
+  interrupted.update(100,true,6000,false);assert(interrupted.ready());
+  BoopTracker wrap;wrap.update(250,true,0xfffffff0u,false);
+  wrap.update(250,true,uint32_t(0xfffffff0u+2999),false);assert(!wrap.ready());
+  wrap.update(250,true,uint32_t(0xfffffff0u+3000),false);
+  assert(wrap.ready()&&wrap.threshold==255);
 }
 void faceTests(){
   Settings s;s.set(Blink,false);Face f;Sample v;
@@ -54,6 +69,22 @@ void faceTests(){
   s.set(SpeakOverride,true);f.update(s,2,v,225,700,1);assert(f.regions[2].shown()==Asset::Speak);
   f.update(s,12,v,225,750,1);assert(f.regions[3].shown()==Asset::Clock);
   assert(f.requests[2].asset==Asset::None);
+  // Fullscreen sleep blocks microphone/boop; leaving restores the face.
+  f.update(s,9,v,225,800,1);assert(f.regions[3].shown()==Asset::Night);
+  assert(f.requests[2].asset==Asset::None);
+  f.update(s,16,v,225,850,1);assert(!f.regions[3].active);
+  assert(f.regions[0].shown()==Asset::Angry);
+  for(int i=0;i<3;i++)assert(f.regions[i].red);
+  f.update(s,16,v,225,900,1);
+  for(int i=0;i<3;i++)assert(f.regions[i].red);
+  f.update(s,15,v,225,950,1);assert(f.regions[0].shown()==Asset::Annoyed);
+  for(int i=0;i<3;i++)assert(!f.regions[i].red);
+  f.update(s,15,v,225,1000,1);
+  for(int i=0;i<3;i++)assert(!f.regions[i].red);
+  Menu em;em.screen=Screen::Emotes;em.selected[1]=16;
+  assert(em.count()==18);em.action(Action::Ok);assert(em.activeEmote()==16);
+  em.action(Action::Back);em.action(Action::Down);em.action(Action::Ok);
+  assert(em.screen==Screen::Main);
   // Blink only counts eligible ticks, and boop prevents blink.
   f=Face{};v={};s.set(Blink,true);
   for(int tick=0;tick<124;tick++)f.update(s,-1,v,225,tick*50,1);
@@ -81,6 +112,13 @@ void faceTests(){
 void graphicsMathTests(){
   assert(fanDuty(0)==0&&fanDuty(50)==512&&fanDuty(100)==1023);
   assert(fanDuty(-1)==0&&fanDuty(101)==1023);
+  for(float brightness:Brightness){
+    assert(scalePanelColor(0xffff,brightness)==panelColor(255,255,255,brightness));
+    assert(scalePanelColor(0xf800,brightness)==panelColor(255,0,0,brightness));
+    assert(scalePanelColor(0x001f,brightness)==panelColor(0,255,0,brightness));
+    assert(scalePanelColor(0x07e0,brightness)==panelColor(0,0,255,brightness));
+  }
+  assert(scalePanelColor(0,1)==0&&scalePanelColor(0xabcd,1)==0xabcd);
   assert(panelColor(255,0,0,1)==0xf800);
   assert(panelColor(0,255,0,1)==0x001f); // physical G/B swap
   assert(panelColor(0,0,255,1)==0x07e0);

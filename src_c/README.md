@@ -7,7 +7,7 @@ UC01-UC16. Puvodni Python firmware zustava v `../src/`.
 ## Co je preneseno
 
 - HUB75 128x32, obe sady regionu, zrcadleni, RGB565, G/B swap a jas.
-- Vsech 15 dostupnych menu emotes vcetne UwU/OwO, Clock, ZTRACENY s puvodnim
+- Vsech 17 dostupnych menu emotes vcetne UwU/OwO, Clock, ZTRACENY s puvodnim
   znakem Y s carkou a Slots; puvodni obrazky i fontove tabulky.
 - BMP loader (nekomprimovane 1/4/8/24/32 bit), sdilena cache predgenerovanych
   MPH1 prechodu, opacny smer a preskakovani zpozdenych snimku.
@@ -404,3 +404,11 @@ UC01-UC16 z puvodniho README, zejmena barvy/zrcadleni obou panelu, otoceni
 Smooth Speak v prubehu animace, dlouhe OLED polozky, restarty s NVS a soubeh
 Wi-Fi/rainbow/Slots. Velikost `.data/.bss` z kompilatoru neni runtime RAM
 vcetne bitmap, cache, Wi-Fi a Protomatter bitplanu.
+
+### Annoyed, Angry a Sleep
+
+Annoyed zachovava puvodni sikme oci v bezne modre (RGB 20,231,255). Novy Angry ma vyraznejsi oci, oddelene sikme oboci, zamracenou pusu a cely cerveny oblicej (vcetne Speak Override); cervena ma prednost pred rainbow. Sleep je fullscreen se zlutym srpkem a peti hvezdami, ktere nezavisle plynule zhasinaji a rozsveci se v cyklu 4,8 s. Grafika se kresli za behu, nevyzaduje nove BMP ani MPH soubory.
+
+Zmena Brightness pouze skaluje vysledny RGB565 framebuffer; cache obrazku a prechodu zustava v plnem jasu. Neinicializuje znovu Protomatter (verze 1.7.1 na S3 pri opetovnem begin alokuje dalsi DMA kanal bez uvolneni pri destrukci).
+
+APDS po prvnim platnem cteni sbira 3 s data bez aktivace boop (vcetne Slots). Pocatecni prah je prumer vsech hodnot z teto faze + 15, nejvyse 255. Vypadek cteni behem startupu spusti sber znovu. Potom zustava prubezna normalizace z posledni sekundy a ochrana pred naucenim boop spicky. Debug ukazuje stav calibrating.

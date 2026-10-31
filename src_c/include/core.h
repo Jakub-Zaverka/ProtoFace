@@ -58,7 +58,11 @@ class BoopTracker {
   std::deque<std::pair<uint32_t,int>> samples;
   uint32_t frozenUntil=0;
   bool frozen=false;
+  bool collecting=false,calibrated=false;
+  uint32_t calibrationStart=0,calibrationSum=0,calibrationCount=0;
  public:
+  static constexpr uint32_t StartupMs=3000;
+  bool ready()const{return calibrated;}
   int threshold=225;
   int update(int value, bool valid, uint32_t now, bool freeze);
   void calibrate(int value, bool valid);
@@ -70,7 +74,8 @@ enum class Screen { Main, MainScreen, Emotes, Detail, Settings, Debug };
 inline constexpr const char* MainItems[] = {"Emotes","Settings","Debug"};
 inline constexpr const char* EmoteItems[] = {"Hearth","Narrow","Sad","Question",
   "Cross","Open eye","UwU","UwU Full","OwO","Sleep","Blep","Dead",
-  "Clock","Name","Slots","Back"};
+  "Clock","Name","Slots","Annoyed","Angry","Back"};
+constexpr int EmoteCount=sizeof(EmoteItems)/sizeof(EmoteItems[0]);
 inline constexpr const char* SettingItems[] = {"Display","Brightness","Font","Fan",
   "Boop","Boop Calibrate","Boop Rainbow","Rainbow Override","Mic",
   "Smooth Speak","Speak Override","Blink","Smooth Transitions","Accelerometer",
@@ -102,7 +107,7 @@ struct Menu {
 };
 enum class Asset { None, Eye, Blink, Open, Nose, Mouth, Speak, Cross,
   Hearth, Question, Flat, SadEye, SadMouth, Blep, Sleep, U, W, UwuFull,
-  Blank, Clock, Name, Slots };
+  Blank, Clock, Name, Slots, Annoyed, Night, Angry };
 const char* assetName(Asset a);
 struct Request { Asset asset=Asset::None; int duration=0; bool red=false; };
 using MorphProbe = bool (*)(void*,Asset,Asset,int,int);
@@ -135,6 +140,8 @@ struct Face {
   void animate(const Settings&,uint32_t now);
 };
 uint16_t panelColor(uint8_t r,uint8_t g,uint8_t b,float brightness);
+// Scale an already panel-mapped RGB565 value without swapping G/B again.
+uint16_t scalePanelColor(uint16_t color,float brightness);
 uint16_t canonicalColor(uint16_t rgb565,float brightness);
 int transitionStep(uint32_t elapsed,size_t frames);
 }

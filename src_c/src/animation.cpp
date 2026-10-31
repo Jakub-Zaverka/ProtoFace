@@ -52,7 +52,7 @@ void AnimationWorker::run(){
     AnimationInput latest;
     if(xQueueReceive(inputs,&latest,0)==pdTRUE)input=latest;
     if(first||displayRevision!=input.displayRevision||
-       applied.get(Display)!=input.settings.get(Display)||applied.brightness!=input.settings.brightness){
+       applied.get(Display)!=input.settings.get(Display)){
       if(input.settings.get(Display))graphics.begin(input.settings);
       else graphics.end();
       face=Face{};ticks.first=true;
