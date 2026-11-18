@@ -267,6 +267,10 @@ uint16_t scalePanelColor(uint16_t c,float scale){
   if(r==b&&(g>>1)==r)gg=(rr<<1)|(rr>>4);
   return uint16_t((rr<<11)|(gg<<5)|bb);
 }
+// Recolor the original face blue consistently in BMP and MPH artwork.
+uint16_t facePaletteColor(uint16_t c){
+  return c==panelColor(20,231,255,1.f)?panelColor(80,235,255,1.f):c;
+}
 uint16_t canonicalColor(uint16_t c,float scale){return panelColor(((c>>11)&31)*255/31,((c>>5)&63)*255/63,(c&31)*255/31,scale);}
 int transitionStep(uint32_t elapsed,size_t frames){return frames?int(std::min<uint32_t>(elapsed,200)*(frames-1)/200):0;}
 }

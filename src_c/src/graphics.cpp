@@ -61,7 +61,7 @@ std::shared_ptr<Image> AssetStore::image(Asset a){
       else {int idx=depth==8?row[x]:depth==4?(row[x/2]>>((1-x%2)*4))&15:(row[x/8]>>(7-x%8))&1;
         if(size_t(idx)>=palette.size()){error="Bad BMP index";return {};}
         color=palette[idx];}
-      img->pixels[y*w+x]=color;
+      img->pixels[y*w+x]=facePaletteColor(color);
     }
   }
   images[int(a)]=img;return img;
@@ -79,7 +79,7 @@ MorphRef AssetStore::morph(Asset a,Asset b,int width,int height){
     std::vector<SparsePixel> frame;frame.reserve(u16(count));
     for(int j=0;j<u16(count);j++){
       uint8_t p[4];if(!readExact(f,p,4)||p[0]>=width||p[1]>=height){error="Invalid morph frame";return {};}
-      frame.push_back({p[0],p[1],canonicalColor(u16(p+2),brightness)});
+      frame.push_back({p[0],p[1],facePaletteColor(canonicalColor(u16(p+2),brightness))});
     }
     result->frames.push_back(std::move(frame));
   }
@@ -161,7 +161,7 @@ void Graphics::dynamic(Layer& l,Asset a,const Face& face,const String& clock,uin
     // Original eye occupies rows 0..7; the baked tear below is replaced.
     if(eye)for(int y=0;y<std::min(8,eye->height);y++)
       for(int x=0;x<std::min(32,eye->width);x++)c.drawPixel(x,y,eye->pixels[y*eye->width+x]);
-    uint16_t blue=panelColor(20,231,255,assets.brightness);
+    uint16_t blue=panelColor(80,235,255,assets.brightness);
     for(int tear=0;tear<2;tear++){
       int y=sadTearY(uint32_t(now-l.start),tear);if(y<0)continue;
       int x=tear?16:26;
@@ -174,14 +174,14 @@ void Graphics::dynamic(Layer& l,Asset a,const Face& face,const String& clock,uin
     }
   }
   else if(a==Asset::QuestionFull){
-    uint16_t blue=panelColor(20,231,255,assets.brightness);
+    uint16_t blue=panelColor(80,235,255,assets.brightness);
     // A standalone symbol fills the panel height, with no facial features.
     static const uint8_t questionRows[]={14,17,1,2,4,0,4};
     for(int y=0;y<7;y++)for(int x=0;x<5;x++)
       if(questionRows[y]&(1<<(4-x)))c.fillRect(22+x*4,2+y*4,4,4,blue);
   }
   else if(a==Asset::Angry||a==Asset::Annoyed){
-    uint16_t color=a==Asset::Annoyed?panelColor(20,231,255,assets.brightness):white;
+    uint16_t color=a==Asset::Annoyed?panelColor(80,235,255,assets.brightness):white;
     if(a==Asset::Angry){
       // Comic anger hash above the eye, replacing the eyebrow.
       c.drawLine(22,0,20,7,color);c.drawLine(23,0,21,7,color);

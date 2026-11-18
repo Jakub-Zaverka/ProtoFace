@@ -185,5 +185,6 @@ uint16_t panelColor(uint8_t r,uint8_t g,uint8_t b,float brightness);
 // Scale standard RGB565, preserving neutral grays during fading.
 uint16_t scalePanelColor(uint16_t color,float brightness);
 uint16_t canonicalColor(uint16_t rgb565,float brightness);
+uint16_t facePaletteColor(uint16_t rgb565);
 int transitionStep(uint32_t elapsed,size_t frames);
 }

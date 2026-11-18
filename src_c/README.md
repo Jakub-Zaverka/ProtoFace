@@ -407,7 +407,7 @@ vcetne bitmap, cache, Wi-Fi a Protomatter bitplanu.
 
 ### Annoyed, Angry a Sleep
 
-Annoyed a Angry maji stejne primhourene oci a zamracenou pusu. Annoyed ma oboci do V, Angry misto oboci komiksovy hashtag rozcileni. Annoyed je v bezne modre (RGB 20,231,255), Angry ma cely cerveny oblicej (vcetne Speak Override); cervena ma prednost pred rainbow. Sleep je fullscreen se zlutym srpkem a peti hvezdami, ktere nezavisle plynule zhasinaji a rozsveci se v cyklu 4,8 s. Grafika se kresli za behu, nevyzaduje nove BMP ani MPH soubory.
+Annoyed a Angry maji stejne primhourene oci a zamracenou pusu. Annoyed ma oboci do V, Angry misto oboci komiksovy hashtag rozcileni. Annoyed je v bezne modre (RGB 80,235,255), Angry ma cely cerveny oblicej (vcetne Speak Override); cervena ma prednost pred rainbow. Sleep je fullscreen se zlutym srpkem a peti hvezdami, ktere nezavisle plynule zhasinaji a rozsveci se v cyklu 4,8 s. Grafika se kresli za behu, nevyzaduje nove BMP ani MPH soubory.
 
 Zmena Brightness pouze skaluje vysledny RGB565 framebuffer; cache obrazku a prechodu zustava v plnem jasu. Neinicializuje znovu Protomatter (verze 1.7.1 na S3 pri opetovnem begin alokuje dalsi DMA kanal bez uvolneni pri destrukci).
 
@@ -444,3 +444,5 @@ Nos a fousky se animuji primo z puvodniho nose.bmp: nos se v cyklu 4,2 s zvetsuj
 V Settings lze samostatne prepnout Whisker Wind a Nose Breathing (web i OLED). Obe animace jsou vychozim stavem zapnute; OFF okamzite obnovi staticky tvar. Volby se ukladaji do NVS ve formatu PFS5. Import starsich PFS1/PFS3/PFS4 ponecha nove animace zapnute. Volitelne TOML klice: WHISKER_WIND_ON a NOSE_BREATHING_ON.
 
 Boop Threshold v Settings prepina odstup od automaticky kalibrovane hodnoty APDS: 5, 10, 15 (vychozi), 20, 30, 40, 60. Nizsi odstup znamena vyssi citlivost. Plati pro boop i Slots, OLED i web; uklada se do NVS (PFS6, starsi zaznamy pouziji 15). Startup kalibrace zustava 3 s.
+
+Bezna modra obliceje je svetlejsi ledova RGB 80,235,255. Puvodni modra v BMP i MPH se prebarvuje pri nacteni; zdrojove obrazky zustavaji zachovane.
