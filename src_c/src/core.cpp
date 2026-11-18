@@ -16,7 +16,9 @@ bool SpeakSettings::valid()const{
 bool Settings::import(const uint8_t* b,size_t n) {
   if(n<5) return false;
   size_t flagBytes=0;
-  bool current=!std::memcmp(b,"PFS5",4);
+  bool v6=!std::memcmp(b,"PFS6",4);
+  if(v6&&n<10)return false;
+  bool current=v6||!std::memcmp(b,"PFS5",4);
   if(current||!std::memcmp(b,"PFS4",4)) { if(n<9)return false; flagBytes=2; }
   else if(!std::memcmp(b,"PFS3",4)) {if(n<6)return false;flagBytes=2;}
   else if(!std::memcmp(b,"PFS1",4))flagBytes=1;
@@ -25,15 +27,16 @@ bool Settings::import(const uint8_t* b,size_t n) {
   if(!current){set(WhiskerWind,true);set(NoseBreathing,true);}
   for(int i=0;i<(current?16:14);i++) if(size_t(i/8)<flagBytes)
     set(static_cast<Flag>(i),b[4+i/8]&(1<<(i%8)));
-  if(b[3]=='4'||b[3]=='5') {
+  boopThreshold=v6&&b[9]<BoopThresholdCount?b[9]:2;
+  if(b[3]=='4'||current) {
     brightness=b[6]<5?b[6]:2; font=b[7]<3?b[7]:0; fan=b[8]<3?b[8]:0;
   }
   deriveWifi(); return true;
 }
-std::array<uint8_t,9> Settings::encode() const {
-  return {{'P','F','S','5',uint8_t(flags),uint8_t(flags>>8),brightness,font,fan}};
+std::array<uint8_t,10> Settings::encode() const {
+  return {{'P','F','S','6',uint8_t(flags),uint8_t(flags>>8),brightness,font,fan,boopThreshold}};
 }
-int BoopTracker::update(int value,bool valid,uint32_t now,bool freeze) {
+int BoopTracker::update(int value,bool valid,uint32_t now,bool freeze,int margin) {
   auto trim=[&] {while(!samples.empty() && uint32_t(now-samples.front().first)>1000) samples.pop_front();};
   if(!calibrated){
     if(!valid){
@@ -43,7 +46,7 @@ int BoopTracker::update(int value,bool valid,uint32_t now,bool freeze) {
     if(!collecting){collecting=true;calibrationStart=now;}
     calibrationSum+=value;++calibrationCount;
     trim();samples.push_back({now,value});
-    threshold=std::min(255,int(calibrationSum/calibrationCount)+15);
+    threshold=std::min(255,int(calibrationSum/calibrationCount)+margin);
     if(uint32_t(now-calibrationStart)>=StartupMs)calibrated=true;
     return threshold;
   }
@@ -51,15 +54,15 @@ int BoopTracker::update(int value,bool valid,uint32_t now,bool freeze) {
   bool paused=freeze||(frozen&&before(now,frozenUntil));
   if(!paused)trim();
   if(!samples.empty()) { int sum=0; for(auto s:samples)sum+=s.second;
-    threshold=std::min(255,sum/int(samples.size())+15); }
+    threshold=std::min(255,sum/int(samples.size())+margin); }
   if(paused)return threshold;
   frozen=false;
   if(value>threshold){frozen=true;frozenUntil=now+1000;}
   else samples.push_back({now,value});
   return threshold;
 }
-void BoopTracker::calibrate(int v,bool valid){
-  samples.clear();frozen=false;threshold=valid?std::min(255,v+15):225;
+void BoopTracker::calibrate(int v,bool valid,int margin){
+  samples.clear();frozen=false;threshold=valid?std::min(255,v+margin):225;
   // Manual calibration does not bypass the startup collection window.
   if(!calibrated){collecting=false;calibrationSum=calibrationCount=0;}
 }

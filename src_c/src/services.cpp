@@ -28,7 +28,7 @@ void Config::load(Settings& s){
   Preferences prefs;
   bool saved=false;
   if(prefs.begin("protoface",true)){
-    uint8_t b[9];size_t n=prefs.getBytesLength("pfs");
+    uint8_t b[10];size_t n=prefs.getBytesLength("pfs");
     if(n<=sizeof(b)&&n>=5){prefs.getBytes("pfs",b,n);saved=s.import(b,n);}
     JsonDocument doc;
     if(!deserializeJson(doc,prefs.getString("speak",""))){
@@ -43,8 +43,8 @@ void Config::load(Settings& s){
     prefs.end();
   }
   // Optional one-time export from CircuitPython NVM. Never overwrite a newer NVS record.
-  if(!saved){File legacy=LittleFS.open("/runtime.pfs","r");uint8_t b[9];
-    if(legacy){size_t n=legacy.read(b,9);if(s.import(b,n))save(s);}}
+  if(!saved){File legacy=LittleFS.open("/runtime.pfs","r");uint8_t b[10];
+    if(legacy){size_t n=legacy.read(b,sizeof(b));if(s.import(b,n))save(s);}}
   s.deriveWifi();
 }
 void Config::save(const Settings& s){Preferences prefs;if(prefs.begin("protoface",false)){
@@ -144,6 +144,7 @@ void Oled::text(const String& value,int x,int y,int maxWidth){
   }
 }
 String Oled::settingText(int i,const Settings& s)const{
+  if(i==BoopThresholdSetting)return String(BoopThresholds[s.boopThreshold]);
   if(i==1)return String(Brightness[s.brightness],1);
   if(i==2){static const char* labels[]={"1.5x","2x","2.5x"};return labels[s.font];}
   if(i==3)return String(FanPercent[s.fan])+"%";
@@ -217,6 +218,7 @@ void Oled::snapshot(JsonDocument& doc,Menu& menu,const Settings& s,const String&
     doc["selected_index"]=menu.selected[l];
     for(int i=scroll;i<std::min(n,scroll+rows);i++){JsonObject e=items.add<JsonObject>();e["index"]=i;e["label"]=menu.item(i);e["selected"]=i==menu.selected[l];
       if(l==2&&i!=BackSetting){int f=SettingFlags[i];if(f>=0)e["value"]=s.get(Flag(f));
+        else if(i==BoopThresholdSetting)e["value"]=BoopThresholds[s.boopThreshold];
         else if(i==1)e["value"]=Brightness[s.brightness];else if(i==3)e["value"]=FanPercent[s.fan];
         else if(i==5||i==HwResetSetting)e["value"]=true;else e["value"]=settingText(i,s);
         e["display_value"]=settingText(i,s);}}

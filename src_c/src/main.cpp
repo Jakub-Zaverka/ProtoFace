@@ -180,7 +180,8 @@ void setSetting(int index){
   if(index==1){settings.brightness=(settings.brightness+1)%5;}
   else if(index==2){settings.font=(settings.font+1)%3;oled.font(settings.font);}
   else if(index==3){settings.fan=(settings.fan+1)%3;applyFan();}
-  else if(index==5){tracker.calibrate(samples.proximity,samples.proxValid);return;}
+  else if(index==BoopThresholdSetting){settings.boopThreshold=(settings.boopThreshold+1)%BoopThresholdCount;}
+  else if(index==5){tracker.calibrate(samples.proximity,samples.proxValid,BoopThresholds[settings.boopThreshold]);return;}
   else if(SettingFlags[index]>=0){Flag f=Flag(SettingFlags[index]);bool enabled=!settings.get(f);
     settings.set(f,enabled);
     // The rendering task owns all display lifetime and transition operations.
@@ -326,7 +327,7 @@ void logicStep(){
   }
   perf.beginSection("sensors");samples=sensors.read(settings,now);
   sampledAt=millis();
-  tracker.update(samples.proximity,samples.proxValid,sampledAt,animationStatus.boopActive);perf.endSection();
+  tracker.update(samples.proximity,samples.proxValid,sampledAt,animationStatus.boopActive,BoopThresholds[settings.boopThreshold]);perf.endSection();
   perf.beginSection("buttons");Input remote;
   bool have=controlQueue&&xQueueReceive(controlQueue,&remote,0)==pdTRUE;
   bool pressed[]={digitalRead(PIN_BUTTON_UP)==LOW,digitalRead(PIN_BUTTON_DOWN)==LOW,digitalRead(A4)==LOW};

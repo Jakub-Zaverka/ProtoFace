@@ -442,3 +442,5 @@ Web ukazuje vsechny polozky menu ve vice sloupcich a dovoluje je primo otevrit/p
 Nos a fousky se animuji primo z puvodniho nose.bmp: nos se v cyklu 4,2 s zvetsuje o 0..18 % kolem vlastniho stredu (priblizne 1 px na okraji). Koreny fousku zustavaji na miste, konce maji mirnou vlnu do 1 px a vzajemne posunute faze. Barvy, Speak, pohyb hlavy a pixelove prechody zustavaji zapojene; emotes se skrytym nosem a fullscreen nemaji dodatecne fousky.
 
 V Settings lze samostatne prepnout Whisker Wind a Nose Breathing (web i OLED). Obe animace jsou vychozim stavem zapnute; OFF okamzite obnovi staticky tvar. Volby se ukladaji do NVS ve formatu PFS5. Import starsich PFS1/PFS3/PFS4 ponecha nove animace zapnute. Volitelne TOML klice: WHISKER_WIND_ON a NOSE_BREATHING_ON.
+
+Boop Threshold v Settings prepina odstup od automaticky kalibrovane hodnoty APDS: 5, 10, 15 (vychozi), 20, 30, 40, 60. Nizsi odstup znamena vyssi citlivost. Plati pro boop i Slots, OLED i web; uklada se do NVS (PFS6, starsi zaznamy pouziji 15). Startup kalibrace zustava 3 s.

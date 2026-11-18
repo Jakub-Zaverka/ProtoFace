@@ -40,15 +40,17 @@ struct Settings {
   SpeakSettings speak;
   uint16_t flags=(1<<Accel)|(1<<Mic)|(1<<Boop)|(1<<Blink)|(1<<Display)|
     (1<<BoopRainbow)|(1<<WifiBroadcast)|(1<<Wifi)|(1<<WhiskerWind)|(1<<NoseBreathing);
-  uint8_t brightness=2, font=0, fan=0;
+  uint8_t brightness=2, font=0, fan=0, boopThreshold=2;
   bool oled=true;
   bool get(Flag f) const { return flags & (1<<f); }
   void set(Flag f, bool v) { flags = v ? flags|(1<<f) : flags&~(1<<f); }
   void deriveWifi() { set(Wifi,get(WifiConnect)||get(WifiBroadcast)); }
   bool import(const uint8_t* bytes, size_t size);
-  std::array<uint8_t,9> encode() const;
+  std::array<uint8_t,10> encode() const;
 };
 inline constexpr float Brightness[] = {.3f,.4f,.5f,.7f,1.f};
+inline constexpr int BoopThresholds[]={5,10,15,20,30,40,60};
+constexpr int BoopThresholdCount=7;
 inline constexpr int FanPercent[] = {0,50,100};
 constexpr uint32_t FanPwmHz=25000;
 constexpr uint8_t FanPwmBits=10;
@@ -73,8 +75,8 @@ class BoopTracker {
   static constexpr uint32_t StartupMs=3000;
   bool ready()const{return calibrated;}
   int threshold=225;
-  int update(int value, bool valid, uint32_t now, bool freeze);
-  void calibrate(int value, bool valid);
+  int update(int value, bool valid, uint32_t now, bool freeze, int margin=15);
+  void calibrate(int value, bool valid, int margin=15);
 };
 enum class Action { Up, Down, Ok, Back };
 struct Input { uint32_t counter=0; bool up=false,down=false,ok=false,back=false; };
@@ -89,13 +91,14 @@ inline constexpr const char* SettingItems[] = {"Display","Brightness","Font","Fa
   "Boop","Boop Calibrate","Boop Rainbow","Rainbow Override","Mic",
   "Smooth Speak","Speak Override","Blink","Smooth Transitions","Accelerometer",
   "Whisker Wind","Nose Breathing",
-  "Wifi_Broadcast","Wifi_Connect","Verbose","HW Reset","Back"};
-constexpr int HwResetSetting=19;
+  "Wifi_Broadcast","Wifi_Connect","Verbose","Boop Threshold","HW Reset","Back"};
+constexpr int BoopThresholdSetting=19;
+constexpr int HwResetSetting=20;
 constexpr int SettingCount=sizeof(SettingItems)/sizeof(SettingItems[0]);
 constexpr int BackSetting=SettingCount-1;
 inline constexpr int SettingFlags[] = {Display,-1,-1,-1,Boop,-1,BoopRainbow,
   RainbowOverride,Mic,SmoothSpeak,SpeakOverride,Blink,SmoothTransitions,Accel,
-  WhiskerWind,NoseBreathing,WifiBroadcast,WifiConnect,Verbose,-1,-1};
+  WhiskerWind,NoseBreathing,WifiBroadcast,WifiConnect,Verbose,-1,-1,-1};
 static_assert(sizeof(SettingFlags)/sizeof(SettingFlags[0])==SettingCount,"Setting metadata must match menu");
 struct RestartRequest {
   bool pending=false;

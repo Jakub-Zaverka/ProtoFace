@@ -11,7 +11,7 @@ void settingsTests(){
   Settings effects;assert(effects.get(WhiskerWind)&&effects.get(NoseBreathing));
   effects.set(WhiskerWind,false);effects.set(NoseBreathing,false);
   auto disabled=effects.encode();Settings reloaded;
-  assert(disabled[3]=='5'&&reloaded.import(disabled.data(),disabled.size()));
+  assert(disabled[3]=='6'&&reloaded.import(disabled.data(),disabled.size()));
   assert(!reloaded.get(WhiskerWind)&&!reloaded.get(NoseBreathing));
   effects.set(WhiskerWind,true);auto mixed=effects.encode();
   assert(reloaded.import(mixed.data(),mixed.size()));
@@ -20,6 +20,12 @@ void settingsTests(){
   assert(reloaded.get(WhiskerWind)&&reloaded.get(NoseBreathing));
   assert(SettingFlags[14]==WhiskerWind&&SettingFlags[15]==NoseBreathing);
 
+  for(int i=0;i<BoopThresholdCount;i++){
+    Settings choice;choice.boopThreshold=i;auto record=choice.encode();Settings loaded;
+    assert(loaded.import(record.data(),record.size())&&loaded.boopThreshold==i);
+    record[9]=255;assert(loaded.import(record.data(),record.size())&&loaded.boopThreshold==2);
+    record[3]='5';assert(loaded.import(record.data(),9)&&loaded.boopThreshold==2);
+  }
   SpeakSettings audio;assert(audio.valid());
   for(int i=0;i<SpeakParamCount;i++){
     auto invalid=audio;invalid.values[i]=-1;assert(!invalid.valid());
@@ -37,7 +43,7 @@ void settingsTests(){
   auto bytes=s.encode();Settings restored;
   assert(restored.import(bytes.data(),bytes.size()));assert(restored.encode()==bytes);
   bytes[6]=255;bytes[7]=255;bytes[8]=255;
-  assert(restored.import(bytes.data(),9));assert(restored.brightness==2&&restored.font==0&&restored.fan==0);
+  assert(!restored.import(bytes.data(),9));assert(restored.import(bytes.data(),bytes.size()));assert(restored.brightness==2&&restored.font==0&&restored.fan==0);
   uint8_t old[]={'P','F','S','1',0};Settings legacy;
   assert(legacy.import(old,5));assert(!legacy.get(Mic));assert(legacy.get(WifiBroadcast));
   assert(legacy.get(Wifi));assert(!legacy.import(old,4));old[3]='2';assert(!legacy.import(old,5));
@@ -73,6 +79,11 @@ void inputTests(){
   assert(click.select(1));
 }
 void boopTests(){
+  BoopTracker adjustable;
+  adjustable.update(100,true,0,false,5);adjustable.update(100,true,3000,false,5);
+  assert(adjustable.ready()&&adjustable.threshold==105);
+  adjustable.update(100,true,3050,false,60);assert(adjustable.threshold==160);
+  adjustable.calibrate(240,true,60);assert(adjustable.threshold==255);
   BoopTracker t;
   t.update(0,false,10000,false);assert(!t.ready());
   // All startup data counts, including spikes; no boop freeze during learning.
