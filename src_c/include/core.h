@@ -85,7 +85,8 @@ enum class Screen { Main, MainScreen, Emotes, Detail, Settings, Debug, Speak };
 inline constexpr const char* MainItems[] = {"Emotes","Settings","Speak","Debug"};
 inline constexpr const char* EmoteItems[] = {"Hearth","Sleep","Danger","Angry",
   "Question","Slots","Blep","Dead","Annoyed","Name","Clock","Cross",
-  "Narrow","Open eye","OwO","Sad","UwU","UwU Full","Back"};
+  "Narrow","Open eye","OwO","Sad","UwU","UwU Full","BSOD","Back"};
+constexpr int BsodEmote=18;
 constexpr int EmoteCount=sizeof(EmoteItems)/sizeof(EmoteItems[0]);
 inline constexpr const char* SettingItems[] = {"Display","Brightness","Font","Fan",
   "Boop","Boop Calibrate","Boop Rainbow","Rainbow Override","Mic",
@@ -121,7 +122,7 @@ struct Menu {
 };
 enum class Asset { None, Eye, Blink, Open, Nose, Mouth, Speak, Cross,
   Hearth, Question, Flat, SadEye, SadMouth, Blep, Sleep, U, W, UwuFull,
-  Blank, Clock, Name, Slots, Annoyed, Night, Angry, QuestionFull, Danger };
+  Blank, Clock, Name, Slots, Annoyed, Night, Angry, QuestionFull, Danger, Bsod };
 const char* assetName(Asset a);
 struct Request { Asset asset=Asset::None; int duration=0; bool red=false; };
 using MorphProbe = bool (*)(void*,Asset,Asset,int,int);
@@ -163,6 +164,17 @@ std::vector<PixelMove> buildPixelMoves(const uint16_t* from,const uint16_t* to,
                                      int width,int height,int panelWidth);
 void renderPixelMoves(const std::vector<PixelMove>& moves,uint16_t* out,
                       int width,int height,uint32_t elapsed);
+// Count real proximity rising edges, with release hysteresis and contact debounce.
+class BoopCrash {
+  uint8_t count=0;
+  bool held=false,crashed=false,haveEdge=false;
+  uint32_t lastEdge=0,crashedAt=0;
+ public:
+  static constexpr uint32_t GapMs=2000,HoldMs=5000,DebounceMs=150;
+  bool active()const{return crashed;}
+  void reset(){*this=BoopCrash{};}
+  void update(bool enabled,bool valid,int proximity,int threshold,uint32_t now);
+};
 struct Face {
   int menuEmote=-1;
   std::array<Region,4> regions{{Region(Asset::Eye),Region(Asset::Nose),
@@ -173,6 +185,7 @@ struct Face {
   float speakLevel=0,speakTarget=0;
   int blinkTicks=0;
   SlotMachine slots;
+  BoopCrash crash;
   bool boopActive() const { return regions[0].active && regions[0].current==Asset::Open; }
   // randomWord is supplied by hardware or by deterministic host tests.
   void update(const Settings&,int menuEmote,const Sample&,int threshold,

@@ -110,6 +110,49 @@ void boopTests(){
   wrap.update(250,true,uint32_t(0xfffffff0u+3000),false);
   assert(wrap.ready()&&wrap.threshold==255);
 }
+void boopCrashTests(){
+  BoopCrash crash;
+  auto read=[&](int value,uint32_t now,bool valid=true){crash.update(true,valid,value,100,now);};
+  read(150,0);for(uint32_t t=50;t<3000;t+=50)read(150,t);
+  assert(!crash.active()); // A held hand counts once.
+  crash.reset();read(150,0);read(0,50,false);read(150,200);assert(!crash.active());
+  read(0,250);read(150,400);assert(!crash.active());
+  read(0,450);read(150,600);assert(crash.active());
+  read(150,5599);assert(crash.active());read(150,5600);assert(!crash.active());
+  // Held contact at recovery cannot immediately count again.
+  read(150,5650);read(0,5700);read(150,5800);assert(!crash.active());
+  crash.reset();read(150,0);read(0,50);read(150,100); // debounce ignores chatter
+  read(0,200);read(150,400);assert(!crash.active());
+  read(0,500);read(150,2401);assert(!crash.active()); // previous gap exceeded 2 seconds
+  read(0,2500);read(150,2700);assert(!crash.active());
+  read(0,2800);read(150,3000);assert(crash.active());
+  crash.reset();read(150,0);read(99,200);read(150,400);assert(!crash.active());
+  read(0,500);read(150,600);assert(!crash.active()); // hysteresis ignored near-threshold chatter
+  read(0,700);read(150,800);assert(crash.active());
+  crash.update(false,true,150,100,900);assert(!crash.active());
+  crash.reset();uint32_t start=0xffffff00u;
+  read(150,start);read(0,start+50);read(150,start+200);read(0,start+250);read(150,start+400);
+  assert(crash.active());read(0,start+5400);assert(!crash.active());
+  Settings settings;settings.set(RainbowOverride,true);settings.set(SpeakOverride,true);
+  Face face;Sample sample;sample.proxValid=sample.micValid=true;sample.mic=12;
+  auto step=[&](int value,uint32_t now,int menu=3){sample.proximity=value;face.update(settings,menu,sample,100,now,1);};
+  step(150,0);step(0,100);step(150,400);step(0,500);step(150,800);
+  assert(face.crash.active()&&face.regions[3].shown()==Asset::Bsod&&face.speakLevel==0);
+  step(0,5800);assert(!face.crash.active()&&face.regions[0].shown()==Asset::Angry&&!face.regions[3].active);
+  step(0,5900,BsodEmote);assert(face.regions[3].shown()==Asset::Bsod);
+  step(0,6000,-1);assert(!face.regions[3].active);
+  face=Face{};step(150,0,5);step(0,100,5);step(150,400,5);step(0,500,5);step(150,800,5);
+  assert(face.crash.active()&&!face.slots.status.spinning&&face.regions[3].shown()==Asset::Bsod);
+  step(150,5800,5);assert(!face.crash.active()&&!face.slots.status.spinning);
+  step(0,5900,5);step(150,6100,5);assert(face.slots.status.spinning);
+  crash.reset();read(150,0);read(0,100);read(150,2000);assert(!crash.active());
+  read(0,2100);read(150,4000);assert(crash.active()); // Two inclusive 2-second gaps count.
+  crash.reset();read(150,0);read(0,100);read(150,1500);read(0,1600);read(150,3000);
+  assert(crash.active()); // Total sequence may exceed 2 seconds.
+  crash.reset();read(150,0);read(0,100);read(150,2500);read(0,2600);read(150,5000);
+  assert(!crash.active()); // Slow separate contacts do not crash.
+
+}
 void faceTests(){
   Settings s;s.set(Blink,false);Face f;Sample v;
   v.micValid=true;v.mic=12;f.update(s,-1,v,225,0,1);
@@ -137,7 +180,9 @@ void faceTests(){
   v.micValid=true;s.set(Mic,false);f.update(s,8,v,225,1600,1);assert(f.speakTarget==0);
   s.set(Mic,true);
   Menu em;em.screen=Screen::Emotes;em.selected[1]=17;
-  assert(em.count()==19);em.action(Action::Ok);assert(em.activeEmote()==17);
+  assert(em.count()==20);em.action(Action::Ok);assert(em.activeEmote()==17);
+  em.action(Action::Back);em.action(Action::Down);em.action(Action::Ok);
+  assert(em.activeEmote()==BsodEmote);
   em.action(Action::Back);em.action(Action::Down);em.action(Action::Ok);
   assert(em.screen==Screen::Main);
   // Custom sensitivity, gain, hold and smoothing are applied to the live model.
@@ -394,4 +439,4 @@ void slotMachineTests(){
   a.leave();assert(!a.status.spinning&&!a.status.hasResult&&!a.boopLatched);
   b=SlotMachine{};b.update(true,0xfffffff0u,99);b.advance(uint32_t(0xfffffff0u+2700));assert(b.status.hasResult);
 }
-int main(){settingsTests();inputTests();boopTests();faceTests();graphicsMathTests();regionTransitionTests();snapshotTests();independentAnimationTests();stationAttemptsTests();restartTests();panelTests();slotMachineTests();std::cout<<"12 C++ test groups passed\n";}
+int main(){settingsTests();inputTests();boopTests();boopCrashTests();faceTests();graphicsMathTests();regionTransitionTests();snapshotTests();independentAnimationTests();stationAttemptsTests();restartTests();panelTests();slotMachineTests();std::cout<<"13 C++ test groups passed\n";}

@@ -99,7 +99,7 @@ int Menu::action(Action a) {
 const char* assetName(Asset a){
   static const char* names[]={"","eye","eye_blink","eye_open","nose","mouth",
     "mouth_speak","cross","hearth","question","flat_mouth","sad_eye",
-    "sad_mouth","blep","sleep","u","wwww","uwu_text","blank","clock","name","slots","annoyed","night","angry","question_full","danger"};
+    "sad_mouth","blep","sleep","u","wwww","uwu_text","blank","clock","name","slots","annoyed","night","angry","question_full","danger","bsod"};
   return names[int(a)];
 }
 bool Region::update(Request r,uint32_t now,bool smooth,MorphProbe probe,void* context,int width,int height) {
@@ -125,12 +125,32 @@ bool Region::update(Request r,uint32_t now,bool smooth,MorphProbe probe,void* co
   }
   return started;
 }
+void BoopCrash::update(bool enabled,bool valid,int proximity,int threshold,uint32_t now){
+  if(!enabled){reset();return;}
+  if(crashed&&uint32_t(now-crashedAt)>=HoldMs){crashed=false;count=0;}
+  // Missing readings must not look like a release and create duplicate boops.
+  if(!valid)return;
+  if(proximity<=std::max(0,threshold-3)){held=false;return;}
+  if(proximity<=threshold||held)return;
+  held=true;
+  if(crashed)return;
+  if(haveEdge&&uint32_t(now-lastEdge)<DebounceMs)return;
+  // Each accepted boop extends the sequence by another two seconds.
+  if(haveEdge&&uint32_t(now-lastEdge)>GapMs)count=0;
+  haveEdge=true;lastEdge=now;
+  if(++count==3){crashed=true;crashedAt=now;count=0;}
+}
 void Face::update(const Settings& s,int menu,const Sample& v,int threshold,uint32_t now,uint32_t rnd,MorphProbe probe,void* context){
   menuEmote=menu;requests={};
   auto req=[&](int region,Asset a,int duration=1,bool red=false){requests[region]={a,duration,red};};
-  bool slotBoop=v.proxValid&&v.proximity>threshold;
-  if(menu==5)slots.update(slotBoop,now,rnd);
-  else slots.leave();
+  crash.update(s.get(Boop),v.proxValid,v.proximity,threshold,now);
+  bool slotBoop=s.get(Boop)&&v.proxValid&&v.proximity>threshold;
+  if(menu==5&&!crash.active())slots.update(slotBoop,now,rnd);
+  else{
+    slots.leave();
+    // A held third boop must not restart Slots as the crash expires.
+    if(crash.active())slots.boopLatched=slotBoop;
+  }
   switch(menu){
     case 0:req(0,Asset::Hearth);break;
     case 1:req(3,Asset::Night);break;
@@ -150,7 +170,9 @@ void Face::update(const Settings& s,int menu,const Sample& v,int threshold,uint3
     case 15:req(0,Asset::SadEye);req(2,Asset::SadMouth);break;
     case 16:req(0,Asset::U);req(1,Asset::Blank);req(2,Asset::W);break;
     case 17:req(3,Asset::UwuFull);break;
+    case BsodEmote:req(3,Asset::Bsod);break;
   }
+  if(crash.active()){requests={};req(3,Asset::Bsod);}
   bool whole=regions[3].active||requests[3].asset!=Asset::None;
   bool micAllowed=(menu<0||s.get(SpeakOverride))&&s.get(Mic)&&v.micValid&&!whole;
   float volume=v.mic*s.speak[SpeakGain];
@@ -161,7 +183,7 @@ void Face::update(const Settings& s,int menu,const Sample& v,int threshold,uint3
   if(!speakManaged){lastSpeak=now;speakManaged=true;}
   if(whole){speakLevel=speakTarget=0;}
   animate(s,now);
-  if(menu<0&&v.proxValid&&!whole&&v.proximity>threshold)req(0,Asset::Open,5);
+  if(menu<0&&slotBoop&&!whole)req(0,Asset::Open,5);
   if(s.get(Blink)&&menu<0&&!whole&&requests[0].asset==Asset::None){
     if(!regions[0].active){if(++blinkTicks>=125){req(0,Asset::Blink,16);blinkTicks=0;}}
     else if(regions[0].current!=Asset::Blink)blinkTicks=0;

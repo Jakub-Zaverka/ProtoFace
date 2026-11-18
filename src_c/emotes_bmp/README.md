@@ -1,6 +1,6 @@
 # Emotes v BMP
 
-Vsech 18 emotes z menu ma vlastni 64x32 BMP nahled. Jde o jeden staticky snimek fyzickeho LEVEHO panelu; Clock ukazuje 12:34, Sleep vsechny hvezdy a Slots priklad symbolu.
+Vsech 19 emotes z menu ma vlastni 64x32 BMP nahled. Jde o jeden staticky snimek fyzickeho LEVEHO panelu; Clock ukazuje 12:34, Sleep vsechny hvezdy a Slots priklad symbolu.
 
 Firmware pouziva editovatelne BMP podklady v `../data/faces/`. Slozene emotes pouzivaji puvodni oci, nos a pusu; nove podklady jsou `angry.bmp`, `annoyed.bmp`, `danger.bmp`, `question_full.bmp`, `name.bmp`, `night.bmp`, `slots.bmp` a jejich animacni dily. `clock.bmp` je prazdne pozadi; cislice jsou `clock_0.bmp` az `clock_10.bmp` (10 = dvojtecka). `night.bmp` je mesic; `star_*.bmp` jsou hvezdy. Slzy pouzivaji `tear.bmp`, Slots pouziva `slots*.bmp`, `slot_symbol_*.bmp` a `slot_lamp.bmp`.
 
@@ -9,3 +9,5 @@ Nahledy nejsou vstup pro firmware. Upravujte podklady v `data/faces`, aby uprava
 Regenerace novych podkladu a nahledu z puvodnich tvaru: `python src_c/scripts/generate_emote_bmps.py` (prepise generovane BMP). Pouze obnoveni nahledu z upravenych BMP: `python src_c/scripts/generate_emote_bmps.py --previews-only`.
 
 Pro nasazeni je nutne nahrat firmware i LittleFS (`pio run -d src_c -t upload`, `pio run -d src_c -t uploadfs`).
+
+BSOD: `../data/faces/bsod.bmp`; automaticky po trech boopech s mezerou nejvyse 2 s mezi sousednimi boopy, na 5 s, nebo rucne z menu.

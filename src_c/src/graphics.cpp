@@ -76,7 +76,7 @@ bool Graphics::begin(const Settings& s){
   auto status=matrix->begin();if(status!=PROTOMATTER_OK){assets.error="Protomatter begin failed: "+String(int(status));matrix.reset();return false;}
   dynamicCanvas.reset(new GFXcanvas16(64,32));
   if(!dynamicCanvas->getBuffer()){assets.error="Cannot allocate dynamic canvases";matrix.reset();return false;}
-  for(int a=1;a<=int(Asset::Danger);a++)if(!assets.image(Asset(a))){matrix.reset();return false;}
+  for(int a=1;a<=int(Asset::Bsod);a++)if(!assets.image(Asset(a))){matrix.reset();return false;}
   const char* sprites[]={"tear","star_small","star_large","slots_win","slots_spin","slot_lamp",
     "clock_0","clock_1","clock_2","clock_3","clock_4","clock_5","clock_6","clock_7","clock_8","clock_9","clock_10",
     "slot_symbol_0","slot_symbol_1","slot_symbol_2","slot_symbol_3","slot_symbol_4","slot_symbol_5"};
@@ -253,7 +253,7 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
       uint16_t color=l.bitmap.pixels[sourceY*w+xx];
       if(idx==2&&yy<0&&!color)continue;
       if(color){if(l.red)color=panelColor(255,0,0,assets.brightness);
-        else if(rainbow&&l.shown!=Asset::Danger)color=wheel[(localX*10+yy*16+phase*8)&255];}
+        else if(rainbow&&l.shown!=Asset::Danger&&l.shown!=Asset::Bsod)color=wheel[(localX*10+yy*16+phase*8)&255];}
       frame[destY*128+destX]=scalePanelColor(color,Brightness[settings.brightness]);
     }
   }

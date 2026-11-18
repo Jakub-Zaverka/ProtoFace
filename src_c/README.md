@@ -453,6 +453,12 @@ Boop latency: APDS pouziva pouze proximity; nepouzivany color engine je vypnuty 
 
 Vsechny emotes ted pouzivaji BMP artwork v `data/faces/`, vcetne drive proceduralnich Angry, Annoyed, Danger, Question a Name. Sleep sklada mesic a hvezdy z BMP; Clock cislice z BMP; Slots pozadi a symboly z BMP. Pohyb, slzy, dychani, blikani hvezd, mikrofon, hodiny a toceni valcu zustavaji rizene kodem. Zadny emote uz za behu nekresli tvary ani text fontem.
 
-`emotes_bmp/` obsahuje 18 kompletnich 64x32 BMP nahledu pro vsechny polozky menu a manifest jejich slozeni. Pro editaci grafiky firmware pouzijte `data/faces/`, ne tyto nahledy. Regenerace: `python src_c/scripts/generate_emote_bmps.py`; pouze nahledy po rucnich upravach: `python src_c/scripts/generate_emote_bmps.py --previews-only`. Regenerace vyzaduje host g++/clang++ a nainstalovanou GFX zavislost PlatformIO, bezny build pouziva hotove BMP.
+`emotes_bmp/` obsahuje 19 kompletnich 64x32 BMP nahledu pro vsechny polozky menu a manifest jejich slozeni. Pro editaci grafiky firmware pouzijte `data/faces/`, ne tyto nahledy. Regenerace: `python src_c/scripts/generate_emote_bmps.py`; pouze nahledy po rucnich upravach: `python src_c/scripts/generate_emote_bmps.py --previews-only`. Regenerace vyzaduje host g++/clang++ a nainstalovanou GFX zavislost PlatformIO, bezny build pouziva hotove BMP.
 
 `python src_c/scripts/test_bmp_render.py` porovnava 2600 snimku noveho BMP vykreslovani s predchozi proceduralni verzi vcetne animaci. Pro nasazeni teto zmeny nahrajte firmware i LittleFS. Zdrojove BMP v Python vetvi a MPH prechody zustavaji zachovane.
+
+## Triple boop crash / BSOD
+
+Tri samostatne boopy s mezerou nejvyse 2 sekundy mezi sousednimi boopy spusti fullscreen `BSOD` na 5 sekund. Sekvence boop -> 2 s -> boop -> 2 s -> boop tedy plati; delsi mezera zacne pocitani znovu od jednoho. Potom se vrati predchozi vybrany emote (nebo bezny oblicej). Kazdy boop vyzaduje uvolneni senzoru alespon 3 jednotky pod prahem; hrany blize nez 150 ms se ignoruji. Drzena ruka ani vypadek cteni nevytvari dalsi boopy. Vypnuti Boop v Settings automaticky crash zrusi a vynuluje pocitadlo.
+
+BSOD je take samostatna posledni polozka Emotes pred Back (starsi indexy emotes zustavaji stejne). Pri rucnim vyberu zustane aktivni do odchodu z emote. Artwork je `data/faces/bsod.bmp`, 64x32, modre pozadi a bile `:(`, `BOOP ERROR`, `REBOOT...`. Behem BSOD je potlacen mikrofon i rainbow, text se na obou panelech zobrazuje citelne. Automaticky crash prerusi i Slots, rozbehnute toceni se zrusi. Jde pouze o emote; firmware se nerestartuje.

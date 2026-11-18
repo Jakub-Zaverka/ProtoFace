@@ -42,6 +42,12 @@ int main(int argc,char** argv){
   if(argc!=2)return 1;std::filesystem::create_directories(argv[1]);
   GFXcanvas16 c(64,32);uint16_t white=panelColor(255,255,255,1);
   auto write=[&](const std::string& n,int w=64,int h=32){save(std::string(argv[1])+"/"+n+".bmp",c,w,h);c.fillScreen(0);};
+  // Compact BSOD: all lettering is baked into the editable BMP.
+  c.fillScreen(panelColor(0,0,255,1));
+  c.setFont(nullptr);c.setTextSize(2);c.setTextColor(white);c.setCursor(3,1);c.print(":(");
+  c.setTextSize(1);c.setCursor(2,18);c.print("BOOP ERROR");
+  c.setCursor(2,25);c.print("REBOOT...");
+  write("bsod");
   c.fillScreen(0);write("blank",32,16);write("clock");
   {
     uint16_t blue=panelColor(80,235,255,1.f);
