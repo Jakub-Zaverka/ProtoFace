@@ -407,7 +407,7 @@ vcetne bitmap, cache, Wi-Fi a Protomatter bitplanu.
 
 ### Annoyed, Angry a Sleep
 
-Annoyed a Angry maji stejne primhourene oci a zamracenou pusu. Annoyed ma oboci do V, Angry misto oboci komiksovy hashtag rozcileni. Annoyed je v bezne modre (RGB 80,235,255), Angry ma cely cerveny oblicej (vcetne Speak Override); cervena ma prednost pred rainbow. Sleep je fullscreen se zlutym srpkem a peti hvezdami, ktere nezavisle plynule zhasinaji a rozsveci se v cyklu 4,8 s. Grafika se kresli za behu, nevyzaduje nove BMP ani MPH soubory.
+Annoyed a Angry maji stejne primhourene oci a zamracenou pusu. Annoyed ma oboci do V, Angry misto oboci komiksovy hashtag rozcileni. Annoyed je v bezne modre (RGB 80,235,255), Angry ma cely cerveny oblicej (vcetne Speak Override); cervena ma prednost pred rainbow. Sleep je fullscreen se zlutym srpkem a peti hvezdami, ktere nezavisle plynule zhasinaji a rozsveci se v cyklu 4,8 s. Grafika pouziva BMP podklady; poloha a jas animovanych casti se meni za behu.
 
 Zmena Brightness pouze skaluje vysledny RGB565 framebuffer; cache obrazku a prechodu zustava v plnem jasu. Neinicializuje znovu Protomatter (verze 1.7.1 na S3 pri opetovnem begin alokuje dalsi DMA kanal bez uvolneni pri destrukci).
 
@@ -448,3 +448,11 @@ Boop Threshold v Settings prepina odstup od automaticky kalibrovane hodnoty APDS
 Bezna modra obliceje je svetlejsi ledova RGB 80,235,255. Puvodni modra v BMP i MPH se prebarvuje pri nacteni; zdrojove obrazky zustavaji zachovane.
 
 Boop latency: APDS pouziva pouze proximity; nepouzivany color engine je vypnuty (drive mel integraci 712 ms, ktera prodluzovala cyklus senzoru). Inicializace nastavuje kratkou integraci 3 ms. Cerstvy vzorek se publikuje animaci pred OLED/web obsluhou a znovu po obsluze menu. Logicky krok zustava 50 ms, aby se nezrychlilo mrkani a delky emoci. Fyzickou odezvu je nutne overit na panelu.
+
+## BMP podklady vsech emotes
+
+Vsechny emotes ted pouzivaji BMP artwork v `data/faces/`, vcetne drive proceduralnich Angry, Annoyed, Danger, Question a Name. Sleep sklada mesic a hvezdy z BMP; Clock cislice z BMP; Slots pozadi a symboly z BMP. Pohyb, slzy, dychani, blikani hvezd, mikrofon, hodiny a toceni valcu zustavaji rizene kodem. Zadny emote uz za behu nekresli tvary ani text fontem.
+
+`emotes_bmp/` obsahuje 18 kompletnich 64x32 BMP nahledu pro vsechny polozky menu a manifest jejich slozeni. Pro editaci grafiky firmware pouzijte `data/faces/`, ne tyto nahledy. Regenerace: `python src_c/scripts/generate_emote_bmps.py`; pouze nahledy po rucnich upravach: `python src_c/scripts/generate_emote_bmps.py --previews-only`. Regenerace vyzaduje host g++/clang++ a nainstalovanou GFX zavislost PlatformIO, bezny build pouziva hotove BMP.
+
+`python src_c/scripts/test_bmp_render.py` porovnava 2600 snimku noveho BMP vykreslovani s predchozi proceduralni verzi vcetne animaci. Pro nasazeni teto zmeny nahrajte firmware i LittleFS. Zdrojove BMP v Python vetvi a MPH prechody zustavaji zachovane.

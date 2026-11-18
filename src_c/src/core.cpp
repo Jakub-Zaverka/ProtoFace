@@ -99,7 +99,7 @@ int Menu::action(Action a) {
 const char* assetName(Asset a){
   static const char* names[]={"","eye","eye_blink","eye_open","nose","mouth",
     "mouth_speak","cross","hearth","question","flat_mouth","sad_eye",
-    "sad_mouth","blep","sleep","u","wwww","uwu_text","","","","","","","","",""};
+    "sad_mouth","blep","sleep","u","wwww","uwu_text","blank","clock","name","slots","annoyed","night","angry","question_full","danger"};
   return names[int(a)];
 }
 bool Region::update(Request r,uint32_t now,bool smooth,MorphProbe probe,void* context,int width,int height) {

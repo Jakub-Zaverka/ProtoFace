@@ -12,20 +12,21 @@ struct Morph { int width=0,height=0; std::vector<std::vector<SparsePixel>> frame
 struct MorphRef { std::shared_ptr<Morph> morph; bool reverse=false; };
 class AssetStore {
   fs::FS& fs;
-  std::map<int,std::shared_ptr<Image>> images;
+  std::map<std::string,std::shared_ptr<Image>> images;
   std::map<std::string,std::shared_ptr<Morph>> morphs;
  public:
   float brightness=.5;
   String error;
   explicit AssetStore(fs::FS& filesystem):fs(filesystem){}
   std::shared_ptr<Image> image(Asset);
+  std::shared_ptr<Image> bitmap(const char* name);
   MorphRef morph(Asset a,Asset b,int width,int height);
   void clear(){images.clear();morphs.clear();error="";}
 };
 class Graphics {
   AssetStore assets;
   std::unique_ptr<Adafruit_Protomatter> matrix;
-  std::unique_ptr<GFXcanvas16> dynamicCanvas,reelCanvas;
+  std::unique_ptr<GFXcanvas16> dynamicCanvas;
   struct Layer {
     Asset shown=Asset::None;
     Image bitmap;

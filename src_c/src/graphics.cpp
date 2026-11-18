@@ -1,5 +1,4 @@
 #include "graphics.h"
-#include "fonts.h"
 #include "panels.h"
 #include <algorithm>
 #include <cstring>
@@ -9,30 +8,12 @@ namespace {
 bool readExact(File& f,void* out,size_t n){return f.read(static_cast<uint8_t*>(out),n)==n;}
 uint16_t u16(const uint8_t* p){return p[0]|(uint16_t(p[1])<<8);}
 uint32_t u32(const uint8_t* p){return u16(p)|(uint32_t(u16(p+2))<<16);}
-void glyph(GFXcanvas16& c,uint8_t ch,int x,int y,int scale,uint16_t color){
-  auto rows=faceGlyph(ch);for(int yy=0;yy<7;yy++)for(int xx=0;xx<5;xx++)
-    if(rows[yy]&(1<<(4-xx)))c.fillRect(x+xx*scale,y+yy*scale,scale,scale,color);
-}
-void symbol(GFXcanvas16& c,int s,int x,int y,uint16_t col){
-  auto line=[&](int a,int b,int d,int e){c.drawLine(x+a,y+b,x+d,y+e,col);};
-  switch(s){
-    case 0:line(-4,-5,4,-5);line(4,-5,-1,5);break;
-    case 1:{
-      c.drawRect(x-7,y-5,15,11,col);
-      static const uint8_t letters[3][5]={{6,5,6,5,6},{2,5,7,5,5},{6,5,6,5,5}};
-      for(int ch=0;ch<3;ch++)for(int yy=0;yy<5;yy++)for(int xx=0;xx<3;xx++)
-        if(letters[ch][yy]&(1<<(2-xx)))c.drawPixel(x-5+ch*4+xx,y-2+yy,col);
-      break;}
-    case 2:c.fillCircle(x-3,y+2,3,col);c.fillCircle(x+3,y+3,3,col);line(-3,-1,1,-6);line(3,0,1,-6);line(1,-6,5,-4);break;
-    case 3:c.fillRoundRect(x-4,y-4,9,9,3,col);c.drawFastHLine(x-6,y+5,13,col);c.fillCircle(x,y-6,1,col);c.drawPixel(x,y+7,col);break;
-    case 4:c.fillTriangle(x,y-6,x-5,y,x+5,y,col);c.fillTriangle(x-5,y,x+5,y,x,y+6,col);line(-2,-1,0,-4);break;
-    default:line(0,-6,4,5);line(4,5,-6,-2);line(-6,-2,6,-2);line(6,-2,-4,5);line(-4,5,0,-6);break;
-  }
-}
 }
 std::shared_ptr<Image> AssetStore::image(Asset a){
-  auto it=images.find(int(a));if(it!=images.end())return it->second;
-  const char* name=assetName(a);if(!*name)return {};
+  const char* name=assetName(a);return *name?bitmap(name):std::shared_ptr<Image>{};
+}
+std::shared_ptr<Image> AssetStore::bitmap(const char* name){
+  auto it=images.find(name);if(it!=images.end())return it->second;
   String path=String("/faces/")+name+".bmp";
   File f=fs.open(path,"r");uint8_t h[54];
   if(!f||!readExact(f,h,54)||h[0]!='B'||h[1]!='M'){error="Invalid/missing BMP: "+path;return {};}
@@ -64,7 +45,7 @@ std::shared_ptr<Image> AssetStore::image(Asset a){
       img->pixels[y*w+x]=facePaletteColor(color);
     }
   }
-  images[int(a)]=img;return img;
+  images[name]=img;return img;
 }
 MorphRef AssetStore::morph(Asset a,Asset b,int width,int height){
   std::string first=assetName(a),second=assetName(b);if(first.empty()||second.empty()||first==second)return {};
@@ -93,9 +74,13 @@ bool Graphics::begin(const Settings& s){
   static uint8_t rgb[]={42,41,40,38,39,37},addr[]={45,36,48,35};
   matrix.reset(new Adafruit_Protomatter(128,2,1,rgb,4,addr,2,47,14,true));
   auto status=matrix->begin();if(status!=PROTOMATTER_OK){assets.error="Protomatter begin failed: "+String(int(status));matrix.reset();return false;}
-  dynamicCanvas.reset(new GFXcanvas16(64,32));reelCanvas.reset(new GFXcanvas16(17,22));
-  if(!dynamicCanvas->getBuffer()||!reelCanvas->getBuffer()){assets.error="Cannot allocate dynamic canvases";matrix.reset();return false;}
-  for(int a=1;a<=int(Asset::UwuFull);a++)if(!assets.image(Asset(a))){matrix.reset();return false;}
+  dynamicCanvas.reset(new GFXcanvas16(64,32));
+  if(!dynamicCanvas->getBuffer()){assets.error="Cannot allocate dynamic canvases";matrix.reset();return false;}
+  for(int a=1;a<=int(Asset::Danger);a++)if(!assets.image(Asset(a))){matrix.reset();return false;}
+  const char* sprites[]={"tear","star_small","star_large","slots_win","slots_spin","slot_lamp",
+    "clock_0","clock_1","clock_2","clock_3","clock_4","clock_5","clock_6","clock_7","clock_8","clock_9","clock_10",
+    "slot_symbol_0","slot_symbol_1","slot_symbol_2","slot_symbol_3","slot_symbol_4","slot_symbol_5"};
+  for(const char* name:sprites)if(!assets.bitmap(name)){matrix.reset();return false;}
   for(int i=0;i<256;i++){int p=i,r,g,b;
     if(p<85){r=255-p*3;g=p*3;b=0;}else if(p<170){p-=85;r=0;g=255-p*3;b=p*3;}
     else{p-=170;r=p*3;g=0;b=255-p*3;}wheel[i]=panelColor(r,g,b,assets.brightness);
@@ -104,7 +89,7 @@ bool Graphics::begin(const Settings& s){
     layers[i].bitmap.height=i==3?32:16;layers[i].bitmap.pixels.resize(layers[i].bitmap.width*layers[i].bitmap.height);}
   x={{1,32,0,0}};y={{0,0,16,0}};phase=cadence=0;menuTransition={};menuMoves.clear();force=true;return true;
 }
-void Graphics::end(){if(matrix){matrix->fillScreen(0);matrix->show();matrix.reset();}dynamicCanvas.reset();reelCanvas.reset();for(auto& l:layers)l=Layer{};assets.clear();}
+void Graphics::end(){if(matrix){matrix->fillScreen(0);matrix->show();matrix.reset();}dynamicCanvas.reset();for(auto& l:layers)l=Layer{};assets.clear();}
 void Graphics::motion(const Sample& v,bool enabled,bool fullscreen){
   if(!enabled||fullscreen||!v.motionValid)return;
   if(std::abs(v.dx)>1||std::abs(v.dy)>1||std::abs(v.dz)>1){
@@ -135,8 +120,24 @@ bool Graphics::updateLayer(int i,Asset a,bool red,bool smooth,uint32_t now){
   return changed;
 }
 void Graphics::dynamic(Layer& l,Asset a,const Face& face,const String& clock,uint32_t now,const Settings& settings){
-  GFXcanvas16& c=*dynamicCanvas;c.fillScreen(0);uint16_t white=panelColor(255,255,255,assets.brightness);
-  if(a==Asset::Clock){for(int i=0;i<5&&i<int(clock.length());i++)glyph(c,clock[i],3+i*12,9,2,white);}
+  GFXcanvas16& c=*dynamicCanvas;c.fillScreen(0);
+  // Artwork comes from BMP; only placement, clipping and brightness animate.
+  auto blit=[&](const std::shared_ptr<Image>& image,int x,int y,float glow=1.f,
+                int left=0,int top=0,int right=64,int bottom=32){
+    if(!image)return;
+    for(int yy=0;yy<image->height;yy++)for(int xx=0;xx<image->width;xx++){
+      int dx=x+xx,dy=y+yy;
+      uint16_t color=image->pixels[yy*image->width+xx];
+      if(color&&dx>=left&&dx<right&&dy>=top&&dy<bottom)
+        c.drawPixel(dx,dy,scalePanelColor(color,glow));
+    }
+  };
+  if(a==Asset::Clock){
+    for(int i=0;i<5&&i<int(clock.length());i++){
+      int ch=clock[i]==':'?10:clock[i]-'0';
+      if(ch>=0&&ch<=10)blit(assets.bitmap((std::string("clock_")+std::to_string(ch)).c_str()),3+i*12,9);
+    }
+  }
   else if(a==Asset::Nose){
     auto image=assets.image(Asset::Nose);
     if(image){
@@ -161,92 +162,37 @@ void Graphics::dynamic(Layer& l,Asset a,const Face& face,const String& clock,uin
     // Original eye occupies rows 0..7; the baked tear below is replaced.
     if(eye)for(int y=0;y<std::min(8,eye->height);y++)
       for(int x=0;x<std::min(32,eye->width);x++)c.drawPixel(x,y,eye->pixels[y*eye->width+x]);
-    uint16_t blue=panelColor(80,235,255,assets.brightness);
+    auto tearImage=assets.bitmap("tear");
     for(int tear=0;tear<2;tear++){
       int y=sadTearY(uint32_t(now-l.start),tear);if(y<0)continue;
-      int x=tear?16:26;
-      // Pointed leading neck and rounded lower droplet; clipped at eye boundary.
-      for(int row=0;row<6;row++){
-        int width=row==0||row==5?1:row==1?3:5;
-        int yy=y+row;if(yy>=16)continue;
-        c.drawFastHLine(x-width/2,yy,width,blue);
-      }
+      blit(tearImage,(tear?16:26)-2,y,1.f,0,0,32,16);
     }
-  }
-  else if(a==Asset::QuestionFull){
-    uint16_t blue=panelColor(80,235,255,assets.brightness);
-    // A standalone symbol fills the panel height, with no facial features.
-    static const uint8_t questionRows[]={14,17,1,2,4,0,4};
-    for(int y=0;y<7;y++)for(int x=0;x<5;x++)
-      if(questionRows[y]&(1<<(4-x)))c.fillRect(22+x*4,2+y*4,4,4,blue);
-  }
-  else if(a==Asset::Angry||a==Asset::Annoyed){
-    uint16_t color=a==Asset::Annoyed?panelColor(80,235,255,assets.brightness):white;
-    if(a==Asset::Angry){
-      // Comic anger hash above the eye, replacing the eyebrow.
-      c.drawLine(22,0,20,7,color);c.drawLine(23,0,21,7,color);
-      c.drawLine(28,0,26,7,color);c.drawLine(29,0,27,7,color);
-      c.fillRect(18,2,13,2,color);c.fillRect(17,5,13,2,color);
-    }else{
-      // Annoyed keeps its blue V brow.
-      c.fillTriangle(2,0,8,0,29,10,color);
-      c.fillTriangle(2,0,29,10,4,4,color);
-    }
-    // Leave a dark separation between brow and narrowed eye.
-    c.fillTriangle(4,8,25,13,6,15,color);
-    c.fillTriangle(6,15,25,13,23,15,color);
-  }
-  else if(a==Asset::Danger){
-    uint16_t red=panelColor(255,0,0,assets.brightness);
-    // Standard RGB: red + green produces yellow. No G/B swap.
-    uint16_t yellow=panelColor(255,255,0,assets.brightness);
-    c.fillTriangle(31,0,9,30,54,30,red);
-    c.fillTriangle(31,6,15,27,48,27,0);
-    c.fillRect(29,11,5,10,yellow);
-    c.fillRect(29,24,5,3,yellow);
   }
   else if(a==Asset::Night){
-    c.fillCircle(19,15,11,panelColor(255,220,100,assets.brightness));
-    c.fillCircle(24,11,10,0);
+    blit(assets.image(Asset::Night),0,0);
     static const uint8_t stars[][2]={{38,5},{54,10},{43,19},{57,26},{7,27}};
     for(int i=0;i<5;i++){
-      // A dark pause between gentle fade-in/out cycles, staggered per star.
       uint32_t t=(now+uint32_t(i)*937)%4800;
       float glow=t<1600?t/1600.f:t<3200?(3200-t)/1600.f:0.f;
-      uint16_t color=panelColor(255,255,255,assets.brightness*glow);
-      int x=stars[i][0],y=stars[i][1];
-      c.drawPixel(x,y,color);
-      if(i%2==0){c.drawFastHLine(x-1,y,3,color);c.drawFastVLine(x,y-1,3,color);}
+      blit(assets.bitmap(i%2==0?"star_large":"star_small"),stars[i][0]-1,stars[i][1]-1,glow);
     }
   }
-  else if(a==Asset::Name){const uint8_t text[]={'Z','T','R','A','C','E','N',221};for(int i=0;i<8;i++)glyph(c,text[i],5+i*7,12,1,white);}
-  else{
+  else if(a==Asset::Slots){
     const auto& machine=face.slots;
-    const uint32_t palette[]={0xff3030,0xffffff,0xff3048,0xffd030,0x30dfff,0xff60ff};uint16_t p[6];
-    for(int i=0;i<6;i++)p[i]=panelColor(palette[i]>>16,palette[i]>>8,palette[i],assets.brightness);
-    uint16_t gold=panelColor(255,180,20,assets.brightness),dim=panelColor(60,32,8,assets.brightness);
     bool flash=machine.celebrating(now)&&((now-machine.finishedAt)/150)%2==0;
-    uint16_t border=flash?panelColor(60,255,80,assets.brightness):gold;
-    c.drawRect(0,0,64,32,border);
-    for(int x=2;x<63;x+=4){uint16_t lamp=machine.status.spinning?(((x/4+now/80)%3)==0?white:dim):border;
-      c.drawFastHLine(x,1,2,lamp);c.drawFastHLine(x,30,2,lamp);}
-    for(int reel=0;reel<3;reel++){
-      auto& window=*reelCanvas;window.fillScreen(panelColor(6,12,24,assets.brightness));
-      float position=machine.position[reel];int base=int(position);float fraction=position-base;
-      int offset=int(fraction*18+.5f);
-      // Three adjacent symbols share one clipped reel viewport, moving downward.
-      for(int k=-1;k<=1;k++){
-        int which=(base+k+6)%6;int cy=11+offset-k*18;
-        symbol(window,which,8,cy,p[which]);
-      }
-      c.drawRect(3+20*reel,3,19,26,border);
-      c.drawRGBBitmap(4+20*reel,5,window.getBuffer(),17,22);
-      // Rim shading makes the strip look like a cylindrical reel.
-      c.drawFastHLine(4+20*reel,4,17,dim);c.drawFastHLine(4+20*reel,27,17,dim);
+    blit(assets.bitmap(machine.status.spinning?"slots_spin":flash?"slots_win":"slots"),0,0);
+    if(machine.status.spinning)for(int x=2;x<63;x+=4)if(((x/4+now/80)%3)==0){
+      blit(assets.bitmap("slot_lamp"),x,1);blit(assets.bitmap("slot_lamp"),x,30);
     }
-    // Payline markers remain outside the reels, so symbols stay readable.
-    c.drawPixel(1,15,white);c.drawFastVLine(2,14,3,white);
-    c.drawPixel(62,15,white);c.drawFastVLine(61,14,3,white);
+    for(int reel=0;reel<3;reel++){
+      float position=machine.position[reel];int base=int(position);
+      int offset=int((position-base)*18+.5f),left=4+20*reel;
+      for(int k=-1;k<=1;k++){
+        int which=(base+k+6)%6,cy=11+offset-k*18;
+        blit(assets.bitmap((std::string("slot_symbol_")+std::to_string(which)).c_str()),
+          left,5+cy-8,1.f,left,5,left+17,27);
+      }
+    }
   }
   for(int y=0;y<l.bitmap.height;y++)
     std::copy_n(c.getBuffer()+y*64,l.bitmap.width,l.bitmap.pixels.begin()+y*l.bitmap.width);
@@ -272,9 +218,7 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
     }
     if(a==Asset::Nose)dynamic(layers[i],a,face,clock,now,settings);
     if(a==Asset::SadEye)dynamic(layers[i],a,face,clock,now,settings);
-    if(((a==Asset::Angry||a==Asset::Annoyed)&&changed)||a==Asset::Night)dynamic(layers[i],a,face,clock,now,settings);
-    if((a==Asset::QuestionFull||a==Asset::Danger)&&changed)dynamic(layers[i],a,face,clock,now,settings);
-    if(a==Asset::Name&&changed)dynamic(layers[i],a,face,clock,now,settings);
+    if(a==Asset::Night)dynamic(layers[i],a,face,clock,now,settings);
     if(a==Asset::Slots&&(changed||face.slots.status.spinning||face.slots.celebrating(now)||
        lastCelebrating!=face.slots.celebrating(now)||lastSymbols!=face.slots.status.symbols||lastSpinning!=face.slots.status.spinning)){
       dynamic(layers[i],a,face,clock,now,settings);lastSymbols=face.slots.status.symbols;lastSpinning=face.slots.status.spinning;

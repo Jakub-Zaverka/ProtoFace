@@ -1,6 +1,6 @@
 """Explicitly refresh the C++ project's assets/fonts from the Python reference.
 Run from any directory: python src_c/scripts/sync_assets.py
-Never copies private settings.toml. Build does not depend on the Python tree.
+Keeps C++-only BMP sprites; never copies private settings.toml. Build does not depend on the Python tree.
 """
 import ast
 import shutil

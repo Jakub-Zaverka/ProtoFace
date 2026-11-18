@@ -1,0 +1,86 @@
+{
+  "size": [
+    64,
+    32
+  ],
+  "panel": "physical LEFT, unmirrored",
+  "note": "Static menu previews; firmware animates BMP parts from data/faces. Clock shows 12:34; Sleep shows all stars; Slots shows example symbols.",
+  "emotes": {
+    "Hearth": [
+      "hearth",
+      "nose",
+      "mouth"
+    ],
+    "Sleep": [
+      "night"
+    ],
+    "Danger": [
+      "danger"
+    ],
+    "Angry": [
+      "angry",
+      "nose",
+      "sad_mouth"
+    ],
+    "Question": [
+      "question_full"
+    ],
+    "Slots": [
+      "slots"
+    ],
+    "Blep": [
+      "eye",
+      "nose",
+      "blep"
+    ],
+    "Dead": [
+      "cross",
+      "nose",
+      "sad_mouth"
+    ],
+    "Annoyed": [
+      "annoyed",
+      "nose",
+      "sad_mouth"
+    ],
+    "Name": [
+      "name"
+    ],
+    "Clock": [
+      "clock"
+    ],
+    "Cross": [
+      "cross",
+      "nose",
+      "mouth"
+    ],
+    "Narrow": [
+      "eye_blink",
+      "nose",
+      "flat_mouth"
+    ],
+    "Open eye": [
+      "eye_open",
+      "nose",
+      "mouth_speak"
+    ],
+    "OwO": [
+      "eye_open",
+      "blank",
+      "wwww"
+    ],
+    "Sad": [
+      "sad_eye",
+      "nose",
+      "sad_mouth"
+    ],
+    "UwU": [
+      "u",
+      "blank",
+      "wwww"
+    ],
+    "UwU Full": [
+      "uwu_text"
+    ]
+  }
+}
