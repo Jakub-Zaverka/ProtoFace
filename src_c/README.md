@@ -446,3 +446,5 @@ V Settings lze samostatne prepnout Whisker Wind a Nose Breathing (web i OLED). O
 Boop Threshold v Settings prepina odstup od automaticky kalibrovane hodnoty APDS: 5, 10, 15 (vychozi), 20, 30, 40, 60. Nizsi odstup znamena vyssi citlivost. Plati pro boop i Slots, OLED i web; uklada se do NVS (PFS6, starsi zaznamy pouziji 15). Startup kalibrace zustava 3 s.
 
 Bezna modra obliceje je svetlejsi ledova RGB 80,235,255. Puvodni modra v BMP i MPH se prebarvuje pri nacteni; zdrojove obrazky zustavaji zachovane.
+
+Boop latency: APDS pouziva pouze proximity; nepouzivany color engine je vypnuty (drive mel integraci 712 ms, ktera prodluzovala cyklus senzoru). Inicializace nastavuje kratkou integraci 3 ms. Cerstvy vzorek se publikuje animaci pred OLED/web obsluhou a znovu po obsluze menu. Logicky krok zustava 50 ms, aby se nezrychlilo mrkani a delky emoci. Fyzickou odezvu je nutne overit na panelu.

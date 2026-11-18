@@ -92,12 +92,13 @@ Sample Sensors::read(const Settings& s,uint32_t now){
   if(!s.get(Boop))proxReady=false;
   else{
     if(!proxReady&&!before(now,proxRetry)){
-      proxReady=apds.begin(712,APDS9960_AGAIN_4X,0x39,&Wire);proxRetry=now+1000;
+      // Proximity-only operation: a 712 ms color integration stalls sensor cycles.
+      proxReady=apds.begin(3,APDS9960_AGAIN_4X,0x39,&Wire);proxRetry=now+1000;
       if(proxReady){
         apds.setProxGain(APDS9960_PGAIN_1X);
         apds.setProxPulse(APDS9960_PPULSELEN_8US,1);
         apds.setLED(APDS9960_LEDDRIVE_100MA,APDS9960_LEDBOOST_100PCNT);
-        apds.enableProximity(true);apds.enableColor(true);
+        apds.enableColor(false);apds.enableProximity(true);
       }
     }
     if(proxReady){if(ack(0x39)){out.proximity=apds.readProximity();out.proxValid=ack(0x39);}

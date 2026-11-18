@@ -328,6 +328,8 @@ void logicStep(){
   perf.beginSection("sensors");samples=sensors.read(settings,now);
   sampledAt=millis();
   tracker.update(samples.proximity,samples.proxValid,sampledAt,animationStatus.boopActive,BoopThresholds[settings.boopThreshold]);perf.endSection();
+  // Deliver fresh sensor values before OLED redraws or HTTP handlers can block.
+  animation.publish(animationInput());
   perf.beginSection("buttons");Input remote;
   bool have=controlQueue&&xQueueReceive(controlQueue,&remote,0)==pdTRUE;
   bool pressed[]={digitalRead(PIN_BUTTON_UP)==LOW,digitalRead(PIN_BUTTON_DOWN)==LOW,digitalRead(A4)==LOW};
