@@ -46,8 +46,8 @@ AnimationInput animationInput(){
   AnimationInput input;
   input.settings=settings;input.samples=samples;input.sampledAt=sampledAt;
   input.menuEmote=oled.ready()?menu.activeEmote():-1;
-  input.boopThreshold=tracker.threshold;
-  input.samples.proxValid=input.samples.proxValid&&tracker.ready();
+  input.boopThreshold=sensors.usesTof()?127:tracker.threshold;
+  input.samples.proxValid=input.samples.proxValid&&(sensors.usesTof()||tracker.ready());
   input.displayRevision=displayRevision;input.transitionResetRevision=transitionResetRevision;
   std::snprintf(input.clock,sizeof(input.clock),"%s",clockText().c_str());
   return input;
@@ -181,7 +181,7 @@ void setSetting(int index){
   else if(index==2){settings.font=(settings.font+1)%3;oled.font(settings.font);}
   else if(index==3){settings.fan=(settings.fan+1)%3;applyFan();}
   else if(index==BoopThresholdSetting){settings.boopThreshold=(settings.boopThreshold+1)%BoopThresholdCount;}
-  else if(index==5){tracker.calibrate(samples.proximity,samples.proxValid,BoopThresholds[settings.boopThreshold]);return;}
+  else if(index==5){if(sensors.usesTof())return;tracker.calibrate(samples.proximity,samples.proxValid,BoopThresholds[settings.boopThreshold]);return;}
   else if(SettingFlags[index]>=0){Flag f=Flag(SettingFlags[index]);bool enabled=!settings.get(f);
     settings.set(f,enabled);
     // The rendering task owns all display lifetime and transition operations.
@@ -269,8 +269,8 @@ void updateDebug(){
   debug.clear();
   debug.push_back(samples.motionValid?String("Acc: ")+String(samples.dx,2)+","+String(samples.dy,2):String("Acc: --"));
   debug.push_back(samples.micValid?String("Mic: ")+String(samples.mic,2):String("Mic: --"));
-  debug.push_back(samples.proxValid?String("APDS: ")+samples.proximity:String("APDS: --"));
-  debug.push_back(String("Boop T: ")+tracker.threshold+(tracker.ready()?"":" (calibrating)"));
+  debug.push_back(String(sensors.boopName())+": "+(sensors.usesTof()?String(sensors.distanceMm())+" mm":samples.proxValid?String(samples.proximity):String("--")));
+  debug.push_back(sensors.usesTof()?String("Boop < ")+BoopThresholds[settings.boopThreshold]+" cm":String("Boop T: ")+tracker.threshold+(tracker.ready()?"":" (calibrating)"));
   debug.push_back(String("Loop: ")+String(perf.snapshot["loop_avg_ms"].as<float>(),1)+"/"+String(perf.snapshot["loop_max_ms"].as<float>(),1)+"ms");
   debug.push_back(String("Work: ")+String(perf.snapshot["work_avg_ms"].as<float>(),1)+"ms "+String(perf.snapshot["load_pct"].as<float>(),0)+"%");
   debug.push_back(String("Mem: ")+perf.snapshot["mem_free"].as<unsigned long>()+"B");
@@ -327,7 +327,9 @@ void logicStep(){
   }
   perf.beginSection("sensors");samples=sensors.read(settings,now);
   sampledAt=millis();
-  tracker.update(samples.proximity,samples.proxValid,sampledAt,animationStatus.boopActive,BoopThresholds[settings.boopThreshold]);perf.endSection();
+  static bool previousTof=false;
+  if(previousTof!=sensors.usesTof()){tracker=BoopTracker{};previousTof=sensors.usesTof();}
+  if(!sensors.usesTof())tracker.update(samples.proximity,samples.proxValid,sampledAt,animationStatus.boopActive,BoopThresholds[settings.boopThreshold]);perf.endSection();
   // Deliver fresh sensor values before OLED redraws or HTTP handlers can block.
   animation.publish(animationInput());
   perf.beginSection("buttons");Input remote;
@@ -350,7 +352,7 @@ void logicStep(){
   perf.beginSection("animation_publish");animation.publish(animationInput());perf.endSection();
   for(int i=0;i<3;i++)previousButtons[i]=pressed[i];
   if(perf.end()){addTaskMetrics(perf.snapshot);if(settings.get(Verbose))log(json(perf.snapshot));}
-  if(settings.get(Verbose)){log(String("Mic: ")+(samples.micValid?String(samples.mic):"--")+" APDS: "+(samples.proxValid?String(samples.proximity):"--")+" T: "+tracker.threshold);}
+  if(settings.get(Verbose)){log(String("Mic: ")+(samples.micValid?String(samples.mic):"--")+" "+sensors.boopName()+": "+(samples.proxValid?String(samples.proximity):"--")+" T: "+(sensors.usesTof()?127:tracker.threshold));}
 }
 namespace {
 void logicTask(void*){

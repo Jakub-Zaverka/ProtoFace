@@ -462,3 +462,26 @@ Vsechny emotes ted pouzivaji BMP artwork v `data/faces/`, vcetne drive procedura
 Tri samostatne boopy s mezerou nejvyse 2 sekundy mezi sousednimi boopy spusti fullscreen `BSOD` na 5 sekund. Sekvence boop -> 2 s -> boop -> 2 s -> boop tedy plati; delsi mezera zacne pocitani znovu od jednoho. Potom se vrati predchozi vybrany emote (nebo bezny oblicej). Kazdy boop vyzaduje uvolneni senzoru alespon 3 jednotky pod prahem; hrany blize nez 150 ms se ignoruji. Drzena ruka ani vypadek cteni nevytvari dalsi boopy. Vypnuti Boop v Settings automaticky crash zrusi a vynuluje pocitadlo.
 
 BSOD je take samostatna posledni polozka Emotes pred Back (starsi indexy emotes zustavaji stejne). Pri rucnim vyberu zustane aktivni do odchodu z emote. Artwork je `data/faces/bsod.bmp`, 64x32, modre pozadi a bile `:(`, `BOOP ERROR`, `REBOOT...`. Behem BSOD je potlacen mikrofon i rainbow, text se na obou panelech zobrazuje citelne. Automaticky crash prerusi i Slots, rozbehnute toceni se zrusi. Jde pouze o emote; firmware se nerestartuje.
+
+
+### Automaticky boop senzor: APDS9960 / VL53L1X
+
+C++ firmware automaticky rozpozna APDS9960 (I2C 0x39) nebo VL53L1X (0x29).
+Pripojuje se pouze jeden z nich na stejnou I2C sbernici SDA/SCL a GND.
+Napajeni konkretniho modulu pripojte podle jeho specifikace; oznaceni VL53L1X
+samo neurcuje, zda deska obsahuje regulator a prevodnik urovni.
+Senzory vymenujte pri vypnutem napajeni. Pri chybejicim senzoru se detekce
+opakuje kazdou sekundu. Boop a historicky klic APDS_ON ovladaji oba typy.
+
+APDS9960 zachovava startup kalibraci 3 s a dosavadni citlivost.
+U VL53L1X znamena Boop Threshold vzdalenost v cm: 5, 10, 15 (vychozi),
+20, 30, 40, 60. Boop se aktivuje pod touto vzdalenosti; Boop Calibrate
+u ToF nic nemeni. Prah je absolutni a nepotrebuje kalibraci okoli.
+Debug ukazuje typ senzoru a u ToF vzdalenost v mm (-1 = bez platne vzdalenosti).
+
+VL53L1X pouziva knihovnu Pololu 1.3.1, Short mode, budget 20 ms a periodu
+25 ms. Cteni neceka na dokonceni mereni; posledni vysledek plati nejvyse
+150 ms. SignalFail (nedostatecny odraz) znamena bez cile / uvolneny boop;
+ostatni chybne vysledky se nepouzivaji. Pres 500 ms bez noveho vysledku
+se senzor znovu inicializuje. Stejny boop signal ovlada emoce, Slots i BSOD.
+Fyzicky dosah a chovani pod krytem je nutne overit na skutecnem zarizeni.

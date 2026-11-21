@@ -89,20 +89,50 @@ Sample Sensors::read(const Settings& s,uint32_t now){
       }
     }
   }
-  if(!s.get(Boop))proxReady=false;
-  else{
+  if(!s.get(Boop)){
+    if(proxReady&&tofActive&&ack(0x29))tof.stopContinuous();
+    proxReady=false;tofValid=false;
+  }else{
     if(!proxReady&&!before(now,proxRetry)){
-      // Proximity-only operation: a 712 ms color integration stalls sensor cycles.
-      proxReady=apds.begin(3,APDS9960_AGAIN_4X,0x39,&Wire);proxRetry=now+1000;
-      if(proxReady){
-        apds.setProxGain(APDS9960_PGAIN_1X);
-        apds.setProxPulse(APDS9960_PPULSELEN_8US,1);
-        apds.setLED(APDS9960_LEDDRIVE_100MA,APDS9960_LEDBOOST_100PCNT);
-        apds.enableColor(false);apds.enableProximity(true);
+      proxRetry=now+1000;tofActive=false;tofValid=false;tofMm=-1;
+      // Probe before initialization; each library also checks the device identity.
+      if(ack(0x39)){
+        proxReady=apds.begin(3,APDS9960_AGAIN_4X,0x39,&Wire);
+        if(proxReady){
+          apds.setProxGain(APDS9960_PGAIN_1X);
+          apds.setProxPulse(APDS9960_PPULSELEN_8US,1);
+          apds.setLED(APDS9960_LEDDRIVE_100MA,APDS9960_LEDBOOST_100PCNT);
+          apds.enableColor(false);apds.enableProximity(true);
+        }
+      }
+      if(!proxReady&&ack(0x29)){
+        tof.setBus(&Wire);tof.setTimeout(100);
+        proxReady=tof.init()&&tof.setDistanceMode(VL53L1X::Short)&&tof.setMeasurementTimingBudget(20000);
+        if(proxReady){tof.startContinuous(25);tofActive=true;tofLast=millis();}
+      }
+      if(proxReady)Serial.printf("Boop sensor: %s\n",boopName());
+    }
+    if(proxReady){
+      uint8_t address=tofActive?0x29:0x39;
+      if(!ack(address)){proxReady=false;tofValid=false;proxRetry=now+1000;}
+      else if(!tofActive){out.proximity=apds.readProximity();out.proxValid=ack(address);
+        if(!out.proxValid){proxReady=false;proxRetry=now+1000;}
+      }else{
+        // Nonblocking: retain a result only briefly between completed measurements.
+        if(tof.dataReady()){
+          int mm=tof.read(false);
+          auto status=tof.ranging_data.range_status;
+          tofValid=ack(address)&&tof.last_status==0&&!tof.timeoutOccurred()&&
+            (status==VL53L1X::RangeValid||status==VL53L1X::RangeValidMinRangeClipped||status==VL53L1X::SignalFail);
+          // Too little reflected signal means no detectable target, hence no boop.
+          tofMm=status==VL53L1X::SignalFail?-1:mm;tofLast=millis();
+        }
+        uint32_t age=uint32_t(millis()-tofLast);
+        out.proxValid=tofValid&&age<=150;
+        out.proximity=tofMm>=0&&tofMm<BoopThresholds[s.boopThreshold]*10?255:0;
+        if(age>500){proxReady=false;tofValid=false;proxRetry=now+1000;}
       }
     }
-    if(proxReady){if(ack(0x39)){out.proximity=apds.readProximity();out.proxValid=ack(0x39);}
-      if(!out.proxValid){proxReady=false;proxRetry=now+1000;}}
   }
   if(!s.get(Accel)){accReady=false;accCount=0;accSum={};}
   else{

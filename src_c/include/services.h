@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Adafruit_ADS1X15.h>
 #include <Adafruit_APDS9960.h>
+#include <VL53L1X.h>
 #include <Adafruit_LIS3DH.h>
 #include <Adafruit_SSD1306.h>
 #include <ArduinoJson.h>
@@ -19,6 +20,10 @@ struct Config {
 class Sensors {
   Adafruit_ADS1115 ads;
   Adafruit_APDS9960 apds;
+  VL53L1X tof;
+  bool tofActive=false,tofValid=false;
+  int tofMm=-1;
+  uint32_t tofLast=0;
   Adafruit_LIS3DH lis;
   bool micReady=false,proxReady=false,accReady=false;
   uint8_t accAddress=0;
@@ -30,6 +35,9 @@ class Sensors {
  public:
   Sensors():lis(&Wire){}
   Sample read(const Settings&,uint32_t now);
+  bool usesTof()const{return proxReady&&tofActive;}
+  const char* boopName()const{return !proxReady?"Boop: --":tofActive?"VL53L1X":"APDS9960";}
+  int distanceMm()const{return tofValid?tofMm:-1;}
 };
 class Oled {
   Adafruit_SSD1306 display;
