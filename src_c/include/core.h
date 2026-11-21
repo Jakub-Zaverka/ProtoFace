@@ -78,6 +78,45 @@ class BoopTracker {
   int update(int value, bool valid, uint32_t now, bool freeze, int margin=15);
   void calibrate(int value, bool valid, int margin=15);
 };
+// Relative distance detector for a fixed cover/visor. Feed completed measurements only.
+inline constexpr int TofBoopMargins[]={5,7,10,12,15,20,30}; // mm; same saved index as APDS
+class TofBoopTracker {
+  bool collecting=false,calibrated=false,held=false,releasing=false;
+  uint32_t releaseAt=0,lastRead=0;
+  uint32_t started=0,count=0;
+  uint64_t sum=0;
+  int low=0,high=0,baseline=0;
+ public:
+  void reset(){*this=TofBoopTracker{};}
+  bool ready()const{return calibrated;}
+  bool active()const{return held;}
+  int baselineMm()const{return baseline;}
+  int triggerMm(int margin)const{return baseline-margin;}
+  void update(int mm,bool valid,uint32_t now,int margin){
+    if(!valid||mm<0){releasing=false;if(!calibrated){collecting=false;count=0;sum=0;}return;}
+    if(!calibrated){
+      // Require a stable uncovered visor for three seconds; motion restarts collection.
+      if(!collecting||mm<high-6||mm>low+6){
+        collecting=true;started=now;count=0;sum=0;low=high=mm;
+      }
+      if(mm<low)low=mm;
+      if(mm>high)high=mm;
+      sum+=mm;++count;
+      if(uint32_t(now-started)>=3000&&count>=10){baseline=int(sum/count);calibrated=true;}
+      return;
+    }
+    int trigger=triggerMm(margin);
+    if(uint32_t(now-lastRead)>100)releasing=false;
+    lastRead=now;
+    if(!held&&mm<=trigger){held=true;releasing=false;}
+    else if(held&&mm>=trigger+5){
+      if(!releasing){releasing=true;releaseAt=now;}
+      if(uint32_t(now-releaseAt)>=150){held=false;releasing=false;}
+    }else releasing=false;
+    // Never learn a held boop into the baseline. Recalibrate explicitly if mounting moves.
+  }
+};
+
 enum class Action { Up, Down, Ok, Back };
 struct Input { uint32_t counter=0; bool up=false,down=false,ok=false,back=false; };
 bool decode(const uint8_t* data,size_t len,Input& out);
@@ -167,10 +206,10 @@ void renderPixelMoves(const std::vector<PixelMove>& moves,uint16_t* out,
 // Count real proximity rising edges, with release hysteresis and contact debounce.
 class BoopCrash {
   uint8_t count=0;
-  bool held=false,crashed=false,haveEdge=false;
-  uint32_t lastEdge=0,crashedAt=0;
+  bool held=false,crashed=false,haveEdge=false,releasing=false;
+  uint32_t lastEdge=0,crashedAt=0,releaseAt=0,lastValid=0;
  public:
-  static constexpr uint32_t GapMs=2000,HoldMs=5000,DebounceMs=150;
+  static constexpr uint32_t GapMs=2000,HoldMs=5000,DebounceMs=150,ReleaseMs=150;
   bool active()const{return crashed;}
   void reset(){*this=BoopCrash{};}
   void update(bool enabled,bool valid,int proximity,int threshold,uint32_t now);

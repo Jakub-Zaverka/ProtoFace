@@ -129,8 +129,19 @@ void BoopCrash::update(bool enabled,bool valid,int proximity,int threshold,uint3
   if(!enabled){reset();return;}
   if(crashed&&uint32_t(now-crashedAt)>=HoldMs){crashed=false;count=0;}
   // Missing readings must not look like a release and create duplicate boops.
-  if(!valid)return;
-  if(proximity<=std::max(0,threshold-3)){held=false;return;}
+  if(!valid){releasing=false;return;}
+  // A single low reading cannot re-arm the counter. Require continuous release;
+  // neither missing samples nor long pauses count towards that interval.
+  if(uint32_t(now-lastValid)>100)releasing=false;
+  lastValid=now;
+  if(proximity<=std::max(0,threshold-3)){
+    if(held){
+      if(!releasing){releasing=true;releaseAt=now;}
+      if(uint32_t(now-releaseAt)>=ReleaseMs){held=false;releasing=false;}
+    }
+    return;
+  }
+  releasing=false;
   if(proximity<=threshold||held)return;
   held=true;
   if(crashed)return;

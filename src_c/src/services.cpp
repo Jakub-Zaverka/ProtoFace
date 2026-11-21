@@ -91,10 +91,10 @@ Sample Sensors::read(const Settings& s,uint32_t now){
   }
   if(!s.get(Boop)){
     if(proxReady&&tofActive&&ack(0x29))tof.stopContinuous();
-    proxReady=false;tofValid=false;
+    proxReady=false;tofValid=false;tofBoop.reset();
   }else{
     if(!proxReady&&!before(now,proxRetry)){
-      proxRetry=now+1000;tofActive=false;tofValid=false;tofMm=-1;
+      proxRetry=now+1000;tofActive=false;tofValid=false;tofMm=-1;tofBoop.reset();
       // Probe before initialization; each library also checks the device identity.
       if(ack(0x39)){
         proxReady=apds.begin(3,APDS9960_AGAIN_4X,0x39,&Wire);
@@ -123,13 +123,15 @@ Sample Sensors::read(const Settings& s,uint32_t now){
           int mm=tof.read(false);
           auto status=tof.ranging_data.range_status;
           tofValid=ack(address)&&tof.last_status==0&&!tof.timeoutOccurred()&&
-            (status==VL53L1X::RangeValid||status==VL53L1X::RangeValidMinRangeClipped||status==VL53L1X::SignalFail);
-          // Too little reflected signal means no detectable target, hence no boop.
-          tofMm=status==VL53L1X::SignalFail?-1:mm;tofLast=millis();
+            (status==VL53L1X::RangeValid||status==VL53L1X::RangeValidMinRangeClipped);
+          // A weak/invalid return must not imitate a release behind the visor.
+          tofMm=tofValid?mm:-1;tofLast=millis();
+          tofBoop.update(tofMm,tofValid,tofLast,TofBoopMargins[s.boopThreshold]);
         }
         uint32_t age=uint32_t(millis()-tofLast);
-        out.proxValid=tofValid&&age<=150;
-        out.proximity=tofMm>=0&&tofMm<BoopThresholds[s.boopThreshold]*10?255:0;
+        out.proxValid=tofValid&&age<=150&&tofBoop.ready();
+        out.proximity=tofBoop.active()?255:0;
+        if(age>150&&!tofBoop.ready())tofBoop.reset();
         if(age>500){proxReady=false;tofValid=false;proxRetry=now+1000;}
       }
     }
@@ -175,7 +177,7 @@ void Oled::text(const String& value,int x,int y,int maxWidth){
   }
 }
 String Oled::settingText(int i,const Settings& s)const{
-  if(i==BoopThresholdSetting)return String(BoopThresholds[s.boopThreshold]);
+  if(i==BoopThresholdSetting)return tofMode?String(TofBoopMargins[s.boopThreshold])+" mm":String(BoopThresholds[s.boopThreshold]);
   if(i==1)return String(Brightness[s.brightness],1);
   if(i==2){static const char* labels[]={"1.5x","2x","2.5x"};return labels[s.font];}
   if(i==3)return String(FanPercent[s.fan])+"%";
@@ -249,7 +251,7 @@ void Oled::snapshot(JsonDocument& doc,Menu& menu,const Settings& s,const String&
     doc["selected_index"]=menu.selected[l];
     for(int i=scroll;i<std::min(n,scroll+rows);i++){JsonObject e=items.add<JsonObject>();e["index"]=i;e["label"]=menu.item(i);e["selected"]=i==menu.selected[l];
       if(l==2&&i!=BackSetting){int f=SettingFlags[i];if(f>=0)e["value"]=s.get(Flag(f));
-        else if(i==BoopThresholdSetting)e["value"]=BoopThresholds[s.boopThreshold];
+        else if(i==BoopThresholdSetting){e["value"]=tofMode?TofBoopMargins[s.boopThreshold]:BoopThresholds[s.boopThreshold];if(tofMode)e["unit"]="mm";}
         else if(i==1)e["value"]=Brightness[s.brightness];else if(i==3)e["value"]=FanPercent[s.fan];
         else if(i==5||i==HwResetSetting)e["value"]=true;else e["value"]=settingText(i,s);
         e["display_value"]=settingText(i,s);}}

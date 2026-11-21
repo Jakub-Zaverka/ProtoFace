@@ -21,6 +21,7 @@ class Sensors {
   Adafruit_ADS1115 ads;
   Adafruit_APDS9960 apds;
   VL53L1X tof;
+  TofBoopTracker tofBoop;
   bool tofActive=false,tofValid=false;
   int tofMm=-1;
   uint32_t tofLast=0;
@@ -38,11 +39,15 @@ class Sensors {
   bool usesTof()const{return proxReady&&tofActive;}
   const char* boopName()const{return !proxReady?"Boop: --":tofActive?"VL53L1X":"APDS9960";}
   int distanceMm()const{return tofValid?tofMm:-1;}
+  bool tofCalibrated()const{return tofBoop.ready();}
+  int tofBaselineMm()const{return tofBoop.baselineMm();}
+  int tofTriggerMm(int index)const{return tofBoop.triggerMm(TofBoopMargins[index]);}
+  void calibrateTof(){tofBoop.reset();}
 };
 class Oled {
   Adafruit_SSD1306 display;
   std::array<uint8_t,1024> previous{};
-  bool present=false,rendered=false;
+  bool present=false,rendered=false,tofMode=false;
   int scaleNum=3,scaleDen=2;
   SlotSnapshot slots;
   int extent(int n) const { return (n*scaleNum+scaleDen-1)/scaleDen; }
@@ -53,6 +58,7 @@ class Oled {
   bool ready()const{return present;}
   void setSlots(const SlotSnapshot& value){slots=value;}
   void font(uint8_t index);
+  void setTofMode(bool value){tofMode=value;}
   int charWidth()const{return extent(5)+1;}
   int lineHeight()const{return extent(7)+1;}
   int visibleRows()const{return std::max(1,64/lineHeight()-1);}

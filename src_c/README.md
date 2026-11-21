@@ -474,14 +474,34 @@ Senzory vymenujte pri vypnutem napajeni. Pri chybejicim senzoru se detekce
 opakuje kazdou sekundu. Boop a historicky klic APDS_ON ovladaji oba typy.
 
 APDS9960 zachovava startup kalibraci 3 s a dosavadni citlivost.
-U VL53L1X znamena Boop Threshold vzdalenost v cm: 5, 10, 15 (vychozi),
-20, 30, 40, 60. Boop se aktivuje pod touto vzdalenosti; Boop Calibrate
-u ToF nic nemeni. Prah je absolutni a nepotrebuje kalibraci okoli.
-Debug ukazuje typ senzoru a u ToF vzdalenost v mm (-1 = bez platne vzdalenosti).
+U VL53L1X znamena Boop Threshold pokles proti klidove vzdalenosti v mm:
+5, 7, 10 (vychozi index), 12, 15, 20, 30. Pri startu musi byt vizor 3 s
+bez dotyku; kalibrace vyzaduje stabilni mereni (rozpeti nejvyse 6 mm).
+Behem kalibrace se boop neposila. Boop Calibrate tento sber spusti znovu.
+Priklad: klid 52 mm, odstup 10 mm -> boop pri <=42 mm, uvolneni pri >=47 mm
+po dobu alespon 150 ms. Hystereze 5 mm a potvrzeni uvolneni brani
+opakovanym hranam pri kolisani kolem prahu.
+Klidova vzdalenost se za provozu nepreucuje; po zmene polohy vizoru
+pouzijte Boop Calibrate. Stejny ulozeny index citlivosti pouziva kazdy senzor
+se svou tabulkou; existujici APDS nastaveni se nemigruji.
+Debug ukazuje typ senzoru, vzdalenost, klidovou hodnotu a vypocteny prah.
 
 VL53L1X pouziva knihovnu Pololu 1.3.1, Short mode, budget 20 ms a periodu
 25 ms. Cteni neceka na dokonceni mereni; posledni vysledek plati nejvyse
-150 ms. SignalFail (nedostatecny odraz) znamena bez cile / uvolneny boop;
-ostatni chybne vysledky se nepouzivaji. Pres 500 ms bez noveho vysledku
+150 ms. Chybne vysledky vcetne SignalFail se nepouzivaji a nesmi
+predstirat uvolneni boopu. Pres 500 ms bez noveho vysledku
 se senzor znovu inicializuje. Stejny boop signal ovlada emoce, Slots i BSOD.
 Fyzicky dosah a chovani pod krytem je nutne overit na skutecnem zarizeni.
+
+Regrese relativniho ToF boopu je soucasti `python src_c/scripts/test_host.py`:
+52 -> 37 mm, dlouhe drzeni, hystereze, neplatne vzorky, opakovana kalibrace,
+nestabilni startup a preteceni millis(). Fyzicky test za vizorem zustava nutny;
+pokud vizor zcela zakryje odraz od ruky, samotny software tento signal neobnovi.
+
+BSOD pocitadlo vyzaduje stabilni uvolneni alespon 150 ms pod uvolnovacim
+prahem, nejen jediny vzorek. Neplatny vzorek nebo mezera mezi ctenimi nad
+100 ms prerusi potvrzovani uvolneni. U ToF se ochrana sklada s filtrem senzoru:
+mezi dotyky ponechte priblizne 300 ms v klidove poloze. Aktivace boopu
+zustava okamzita; limit mezi zapocitanymi dotyky zustava 2 s.
+Host regrese zahrnuje kratke 50/100ms propady, vypadky, tri skutecne dotyky,
+prechod ToF -> BSOD s kolisanim pri prvnich dvou dotycich a preteceni casu.
