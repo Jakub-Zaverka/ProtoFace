@@ -35,6 +35,8 @@ bool previousButtons[3]{};
 uint32_t lastDebug=0,connectAt=0,sampledAt=0;
 uint32_t displayRevision=0,transitionResetRevision=0;
 bool stationPending=false,backupAttempt=false;
+bool broadcastRetry=false;
+uint32_t broadcastRetryAt=0;
 StationAttempts stationAttempts;
 int pendingNetwork=-1;
 std::vector<String> debug;
@@ -62,6 +64,8 @@ void addTaskMetrics(JsonDocument& doc){
   network["connect_enabled"]=settings.get(WifiConnect);
   network["station_connected"]=WiFi.status()==WL_CONNECTED;
   network["connecting"]=stationPending;
+  network["broadcast_retry"]=broadcastRetry;
+  network["http_running"]=httpRunning;
   network["attempt"]=stationAttempts.count;
   network["max_attempts"]=StationAttempts::Limit;
   network["profile"]=settings.get(WifiConnect)?(backupAttempt?"backup":"main"):"";
@@ -109,11 +113,13 @@ void startHttp(bool station){
   web.begin();httpRunning=true;
   log("HTTP: http://"+(station?WiFi.localIP():WiFi.softAPIP()).toString()+"/");
 }
-void fallback(){
+bool fallback(){
   WiFi.disconnect(false,false);WiFi.softAPdisconnect(false);WiFi.mode(WIFI_AP_STA);
   String ssid=config.get("DEVICE_HOSTNAME","protogen")+"-fallback";
-  if(!WiFi.softAP(ssid.c_str(),nullptr,1,false,1))log("Fallback AP failed");
+  bool ready=WiFi.softAP(ssid.c_str(),nullptr,1,false,1);
+  if(!ready)log("Fallback AP failed");
   esp_wifi_set_channel(1,WIFI_SECOND_CHAN_NONE);
+  return ready;
 }
 void requestBroadcast(){
   stationPending=false;
@@ -133,29 +139,33 @@ void beginStation(bool backup){
     if(ssid.isEmpty()){requestBroadcast();return;}
   }
   if(!stationAttempts.start()){requestBroadcast();return;}
-  WiFi.softAPdisconnect(false);
   WiFi.begin(ssid.c_str(),password.c_str());connectAt=millis();stationPending=true;
   log(String("Wi-Fi attempt ")+stationAttempts.count+"/2: "+ssid);
 }
 // Must run outside an active WebServer handler, including network toggle requests.
 void changeNetwork(int mode,bool persist){
-  stopHttp();stationPending=false;
+  stopHttp();stationPending=false;broadcastRetry=false;
   if(mode==1)stationAttempts.reset();
   WiFi.setAutoReconnect(false);WiFi.persistent(false);
   WiFi.disconnect(false,false);WiFi.softAPdisconnect(false);
-  WiFi.mode(WIFI_AP_STA);WiFi.setHostname(config.get("DEVICE_HOSTNAME","protogen").c_str());
+  WiFi.mode(mode==1?WIFI_STA:WIFI_AP_STA);WiFi.setHostname(config.get("DEVICE_HOSTNAME","protogen").c_str());
   settings.set(WifiConnect,mode==1);settings.set(WifiBroadcast,mode==2);settings.deriveWifi();
   if(mode==2){
     String ssid=config.get("AP_SSID","Alan_Protogen-");if(ssid.isEmpty())ssid="Alan_Protogen-";
     String password=config.get("AP_PASSWORD");
     if(WiFi.softAP(ssid.c_str(),password.isEmpty()?nullptr:password.c_str(),1,false,4))startHttp(false);
-    else{log("AP start failed");settings.set(WifiBroadcast,false);settings.deriveWifi();fallback();}
+    else{
+      log("AP start failed; retrying Broadcast in 5 s");
+      // Keep Broadcast requested even if the driver cannot start it yet.
+      broadcastRetry=true;broadcastRetryAt=millis()+5000;
+    }
   }else if(mode==1)beginStation(false);
   else fallback();
   ensureEsp();if(persist)config.save(settings);
 }
 void pollNetwork(){
   if(pendingNetwork>=0){int mode=pendingNetwork;pendingNetwork=-1;changeNetwork(mode,true);}
+  if(broadcastRetry&&!before(millis(),broadcastRetryAt))changeNetwork(2,false);
   if(stationPending){
     if(WiFi.status()==WL_CONNECTED){stationPending=false;stationAttempts.reset();startHttp(true);
       // ESP32 keeps system time in local wall-clock convention for compatibility
@@ -267,6 +277,8 @@ void setupRoutes(){
 }
 void updateDebug(){
   debug.clear();
+  debug.push_back(String("IP: ")+(WiFi.status()==WL_CONNECTED?WiFi.localIP().toString():(WiFi.getMode()&WIFI_AP)?WiFi.softAPIP().toString():String("--")));
+  debug.push_back(String("WiFi: ")+(broadcastRetry?"AP retry":stationPending?"connecting":settings.get(WifiBroadcast)?"Broadcast":WiFi.status()==WL_CONNECTED?"connected":"fallback"));
   debug.push_back(samples.motionValid?String("Acc: ")+String(samples.dx,2)+","+String(samples.dy,2):String("Acc: --"));
   debug.push_back(samples.micValid?String("Mic: ")+String(samples.mic,2):String("Mic: --"));
   debug.push_back(String(sensors.boopName())+": "+(sensors.usesTof()?String(sensors.distanceMm())+" mm":samples.proxValid?String(samples.proximity):String("--")));

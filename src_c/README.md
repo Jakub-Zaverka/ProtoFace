@@ -220,6 +220,9 @@ a po restartu se znovu pokusi pripojit. Pri neuspechu se automaticky prepne na A
    Spusti se vlastni AP podle AP_SSID/AP_PASSWORD, kanal 1, vcetne HTTP serveru.
    Obe volby se ulozi do NVS, takze dalsi restart zustane v Broadcast rezimu.
    Bez jedineho vyplneneho SSID se Broadcast spusti ihned.
+   Pokud start AP selze, Broadcast zustane zapnuty a start se opakuje kazdych
+   5 s se stejnym AP_SSID/AP_PASSWORD (bez docasne fallback site).
+   Debug ukazuje `WiFi: AP retry`.
 4. Uspech vynuluje pocitadlo. Pri pozdejsi ztrate spojeni zacnou nove dva
    pokusy. Dva timeouty trvaji priblizne 20 s plus rezije Wi-Fi operaci.
 5. Pro dalsi zkousku domaci site znovu zapni Wifi_Connect; z Broadcast rezimu
