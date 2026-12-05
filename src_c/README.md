@@ -195,9 +195,9 @@ startech ma NVS prednost. Bez exportu zacnes s TOML/defaulty.
   menu_snapshot_unavailable. Nepouzivane GIF vetve se neportovaly.
   Orientace SSD1306 pouziva stejne hardwarove prikazy 0xA0/0xC0 jako Python,
   aby odpovidala fyzickemu uchyceni OLED.
-- `Display OFF` uvolni Protomatter i obrazove cache. Pri zapnuti/jasu se obnovi
-  display stack a casovani emotes. Rainbow pracuje na puvodnich barvach a jas
-  se neaplikuje dvakrat.
+- `Display OFF` uvolni Protomatter i obrazove cache. Pri zapnuti se obnovi
+  display stack a casovani emotes. Zmena jasu pouze skaluje framebuffer;
+  Rainbow pracuje na puvodnich barvach a jas se neaplikuje dvakrat.
 - `mem_free`/`mem_alloc` jsou ESP-IDF 8bit heap metriky; nejde o CircuitPython GC
   cisla. Hlavni profil zahrnuje aktivni sekce logic task; animace maji vlastni
   profil. `load_pct` neni celkove vytizeni obou CPU.
@@ -420,7 +420,17 @@ Question vyuziva cely panel 64x32: samostatny velky modry otaznik bez obliceje. 
 
 Danger je fullscreen cerveny trojuhelnik se zlutym vykricnikem (logicke RGB 255,255,0, bez prohazovani G/B). Zachovava tyto barvy i pri Rainbow Override.
 
-Barvy pouzivaji standardni RGB565; drivejsi G/B swap menil zlutou na fialovou. Sleep hvezdy jsou ciste bile a neutralni odstiny sdileji kvantizaci kanalu pri stmivani, aby na 2bit panelu nezustaval zeleny dobeh.
+Barvy pouzivaji standardni RGB565; drivejsi G/B swap menil zlutou na fialovou. Sleep hvezdy jsou ciste bile a neutralni odstiny sdileji kvantizaci kanalu pri stmivani, aby nezustaval zeleny dobeh.
+
+HUB75 vystup zachovava puvodni 2 bity na kanal (`PanelColorBits` v
+`include/panels.h`). Pokus s 5 bity na fyzickem panelu zpusobil blikani celym
+displejem a fialove cary, proto byl vracen. Rainbow paleta misto toho
+normalizuje nejsilnejsi kanal na 255 pri zachovani pomeru barev; nasledne se
+jednou aplikuje Brightness. Puvodni paleta pri jasu 0.3 ztracela 174 z 256
+odstinu do cerne (pri 0.4 celkem 66). Host testy overuji, ze nova paleta na
+2bit vystupu nezhasne v zadnem odstinu a stupni jasu. Jas ma pri 2 bitech
+hrube kroky; sousedni nastaveni mohou vypadat shodne. Opravu je nutne
+potvrdit na fyzickem panelu.
 
 ### Prechody vsech menu emotes
 

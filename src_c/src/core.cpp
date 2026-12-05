@@ -300,6 +300,17 @@ uint16_t scalePanelColor(uint16_t c,float scale){
   if(r==b&&(g>>1)==r)gg=(rr<<1)|(rr>>4);
   return uint16_t((rr<<11)|(gg<<5)|bb);
 }
+uint16_t rainbowColor(uint8_t phase){
+  int p=phase,r,g,b;
+  if(p<85){r=255-p*3;g=p*3;b=0;}
+  else if(p<170){p-=85;r=0;g=255-p*3;b=p*3;}
+  else{p-=170;r=p*3;g=0;b=255-p*3;}
+  // Keep hue, but normalize the strongest channel to full intensity. The old
+  // crossfade dimmed both channels at mid-hue, disappearing at 30/40% on the
+  // two-plane panel. Brightness is still applied once by the frame renderer.
+  int peak=std::max(r,std::max(g,b));
+  return panelColor(uint8_t(r*255/peak),uint8_t(g*255/peak),uint8_t(b*255/peak),1.f);
+}
 // Recolor the original face blue consistently in BMP and MPH artwork.
 uint16_t facePaletteColor(uint16_t c){
   return c==panelColor(20,231,255,1.f)?panelColor(80,235,255,1.f):c;

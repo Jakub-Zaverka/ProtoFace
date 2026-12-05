@@ -1,5 +1,11 @@
 # Emotes v BMP
 
+Zrcadleni fullscreen emotes kolem osy Y nastavuje `fullscreenFlipY()` v
+`../include/panels.h`. `true` pouziva symetricke mapovani panelu jako oblicej
+(fyzicky pravy panel zrcadleny, levy beze zmeny). Jen Sleep (`Asset::Night`)
+ma `true`; Danger, Question, Slots, Name, Clock, UwU Full a BSOD maji `false`.
+Zrcadli se cely vysledny obraz vcetne animovanych casti. Nahledy zobrazuji levy panel.
+
 Posun kvuli fyzickemu zakryti displeje: kresba vsech pus je o 10 px k nosu
 (X - 10), oci o 3 px stejnym smerem (X - 3). Rozmery BMP i poloha a velikost
 sektoru zustavaji zachovane; pixely za okrajem sektoru jsou oriznute, bez

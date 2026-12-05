@@ -72,7 +72,7 @@ bool Graphics::begin(const Settings& s){
   (void)s;end();assets.brightness=1.f;
   // MatrixPortal S3 rev B/C pin map from Adafruit's official simple example.
   static uint8_t rgb[]={42,41,40,38,39,37},addr[]={45,36,48,35};
-  matrix.reset(new Adafruit_Protomatter(128,2,1,rgb,4,addr,2,47,14,true));
+  matrix.reset(new Adafruit_Protomatter(128,PanelColorBits,1,rgb,4,addr,2,47,14,true));
   auto status=matrix->begin();if(status!=PROTOMATTER_OK){assets.error="Protomatter begin failed: "+String(int(status));matrix.reset();return false;}
   dynamicCanvas.reset(new GFXcanvas16(64,32));
   if(!dynamicCanvas->getBuffer()){assets.error="Cannot allocate dynamic canvases";matrix.reset();return false;}
@@ -81,10 +81,7 @@ bool Graphics::begin(const Settings& s){
     "clock_0","clock_1","clock_2","clock_3","clock_4","clock_5","clock_6","clock_7","clock_8","clock_9","clock_10",
     "slot_symbol_0","slot_symbol_1","slot_symbol_2","slot_symbol_3","slot_symbol_4","slot_symbol_5"};
   for(const char* name:sprites)if(!assets.bitmap(name)){matrix.reset();return false;}
-  for(int i=0;i<256;i++){int p=i,r,g,b;
-    if(p<85){r=255-p*3;g=p*3;b=0;}else if(p<170){p-=85;r=0;g=255-p*3;b=p*3;}
-    else{p-=170;r=p*3;g=0;b=255-p*3;}wheel[i]=panelColor(r,g,b,assets.brightness);
-  }
+  for(int i=0;i<256;i++)wheel[i]=rainbowColor(uint8_t(i));
   for(int i=0;i<4;i++){layers[i]=Layer{};layers[i].bitmap.width=i==0||i==1?32:64;
     layers[i].bitmap.height=i==3?32:16;layers[i].bitmap.pixels.resize(layers[i].bitmap.width*layers[i].bitmap.height);}
   x={{1,32,0,0}};y={{0,0,16,0}};phase=cadence=0;menuTransition={};menuMoves.clear();force=true;return true;
@@ -246,7 +243,7 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
     for(int yy=-growth;yy<h;yy++)for(int xx=0;xx<w;xx++){
       int sourceY=stretchedMouthRow(yy,top,bottom,growth);
       if(sourceY<0||sourceY>=h)continue;
-      int localX=panel.pixelX(xx,w,whole);
+      int localX=panel.pixelX(xx,w,whole,fullscreenFlipY(l.shown));
       int destX=panel.offsetX+baseX+localX,destY=baseY+yy;
       // Independent physical viewports: motion must not spill onto the other side.
       if(!panel.contains(destX,destY))continue;

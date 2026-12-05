@@ -310,6 +310,31 @@ void graphicsMathTests(){
     assert(scalePanelColor(0x001f,brightness)==panelColor(0,0,255,brightness));
   }
   assert(scalePanelColor(0,1)==0&&scalePanelColor(0xabcd,1)==0xabcd);
+  // Model Protomatter's actual bit-plane truncation, not just RGB565 values.
+  auto visible=[](uint16_t c,int bits){
+    int r=((c>>11)&31)>>(5-bits),g=((c>>5)&63)>>(6-bits),b=(c&31)>>(5-bits);
+    return (r<<(2*bits))|(g<<bits)|b;
+  };
+  static_assert(PanelColorBits==2,"Keep the hardware-tested panel scan depth");
+  // Old midpoint crossfade was black on the actual two-plane output.
+  assert(visible(scalePanelColor(panelColor(129,126,0,1.f),.3f),2)==0);
+  assert(visible(scalePanelColor(rainbowColor(42),.3f),PanelColorBits)!=0);
+  for(float brightness:Brightness)for(int hue=0;hue<256;hue++)
+    assert(visible(scalePanelColor(rainbowColor(uint8_t(hue)),brightness),PanelColorBits)!=0);
+  assert(rainbowColor(0)==0xf800&&rainbowColor(85)==0x07e0&&rainbowColor(170)==0x001f);
+  // At least one full-intensity channel must survive dimming at every hue.
+  for(int hue=0;hue<256;hue++){
+    uint16_t c=rainbowColor(uint8_t(hue));
+    assert(((c>>11)&31)==31||((c>>5)&63)==63||(c&31)==31);
+  }
+  // Two-plane output has coarse brightness steps; levels must never decrease.
+  for(uint16_t primary:{uint16_t(0xf800),uint16_t(0x07e0),uint16_t(0x001f)}){
+    int previous=-1;
+    for(float brightness:Brightness){
+      int level=visible(scalePanelColor(primary,brightness),PanelColorBits);
+      assert(level>=previous);previous=level;
+    }
+  }
   assert(panelColor(255,0,0,1)==0xf800);
   // Standard RGB565: yellow is red + green, never red + blue.
   const uint16_t yellow=panelColor(255,255,0,1);
@@ -322,8 +347,9 @@ void graphicsMathTests(){
   for(float brightness:Brightness)for(int step=0;step<=1600;step++){
     uint16_t c=scalePanelColor(panelColor(255,255,255,step/1600.f),brightness);
     assert(((c>>11)&31)==(c&31));assert(((c>>6)&31)==(c&31));
-    // Protomatter uses the top two bits of each channel.
-    assert((c>>14)==((c>>9)&3)&&((c>>9)&3)==((c>>3)&3));
+    // The configured panel bit planes must also remain neutral.
+    int r=((c>>11)&31)>>(5-PanelColorBits),g=((c>>5)&63)>>(6-PanelColorBits),b=(c&31)>>(5-PanelColorBits);
+    assert(r==g&&g==b);
   }
   assert(canonicalColor(0xf800,1)==0xf800);
   assert(transitionStep(0,7)==0&&transitionStep(100,7)==3&&transitionStep(200,7)==6&&transitionStep(999,7)==6);
@@ -401,6 +427,15 @@ void restartTests(){
   assert(!restart.due(20)&&restart.due(284));
 }
 void panelTests(){
+  // Sleep mirrors across the face; readable fullscreen emotes do not.
+  for(Asset a:{Asset::Night,Asset::Danger,Asset::QuestionFull,Asset::Slots,
+              Asset::Name,Asset::Clock,Asset::UwuFull,Asset::Bsod}){
+    assert(fullscreenFlipY(a)==(a==Asset::Night));
+    for(int x=0;x<64;x++){
+      assert(Panels[0].pixelX(x,64,true,fullscreenFlipY(a))==(a==Asset::Night?63-x:x));
+      assert(Panels[1].pixelX(x,64,true,fullscreenFlipY(a))==x);
+    }
+  }
   // Face mapping stays symmetric; text reads forward in both logical halves.
   for(int width:{32,64})for(int x=0;x<width;x++){
     assert(Panels[0].pixelX(x,width,false)==width-1-x);
