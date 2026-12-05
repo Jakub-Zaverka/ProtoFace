@@ -84,6 +84,16 @@
     ],
     "BSOD": [
       "bsod"
+    ],
+    "Speak": [
+      "eye",
+      "nose",
+      "mouth"
+    ],
+    "Scream": [
+      "eye",
+      "nose",
+      "mouth"
     ]
   }
 }

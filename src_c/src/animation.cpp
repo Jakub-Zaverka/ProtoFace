@@ -74,7 +74,7 @@ void AnimationWorker::run(){
       if(logicalTick){
         graphics.motion(sample,input.settings.get(Accel),face.regions[3].active);
         face.update(input.settings,input.menuEmote,sample,input.boopThreshold,now,esp_random(),
-          [](void* g,Asset a,Asset b,int w,int h){return static_cast<Graphics*>(g)->hasMorph(a,b,w,h);},&graphics);
+          [](void* g,Asset a,Asset b,int w,int h){return static_cast<Graphics*>(g)->hasMorph(a,b,w,h);},&graphics,input.speechRunning);
         ++state.logicalTicks;
       }else face.animate(input.settings,now);
       graphics.render(face,input.settings,now,String(input.clock),logicalTick);

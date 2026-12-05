@@ -83,15 +83,19 @@ bool Menu::select(int index){
   selected[l]=index;return true;
 }
 int Menu::action(Action a) {
-  if(a==Action::Back){screen=screen==Screen::Detail?Screen::Emotes:Screen::Main;return -1;}
+  if(a==Action::Back){speechRunning=false;screen=screen==Screen::Detail?Screen::Emotes:Screen::Main;return -1;}
   int l=list();
-  if(l<0){if(screen==Screen::Debug||a!=Action::Ok)action(Action::Back);return -1;}
+  if(l<0){
+    if(screen==Screen::Detail&&isSpeechEmote(emote)&&a==Action::Ok)speechRunning=!speechRunning;
+    else if(screen==Screen::Debug||a!=Action::Ok)action(Action::Back);
+    return -1;
+  }
   int& i=selected[l];
   if(a==Action::Up)i=(i+count()-1)%count();
   if(a==Action::Down)i=(i+1)%count();
   if(a!=Action::Ok)return -1;
   if(l==0){screen=i==0?Screen::Emotes:i==1?Screen::Settings:i==2?Screen::Speak:Screen::Debug;}
-  else if(l==1){if(i==EmoteCount-1)screen=Screen::Main;else{emote=i;screen=Screen::Detail;}}
+  else if(l==1){speechRunning=false;if(i==EmoteCount-1)screen=Screen::Main;else{emote=i;screen=Screen::Detail;}}
   else if(i==BackSetting)screen=Screen::Main;
   else return i;
   return -1;
@@ -151,7 +155,7 @@ void BoopCrash::update(bool enabled,bool valid,int proximity,int threshold,uint3
   haveEdge=true;lastEdge=now;
   if(++count==3){crashed=true;crashedAt=now;count=0;}
 }
-void Face::update(const Settings& s,int menu,const Sample& v,int threshold,uint32_t now,uint32_t rnd,MorphProbe probe,void* context){
+void Face::update(const Settings& s,int menu,const Sample& v,int threshold,uint32_t now,uint32_t rnd,MorphProbe probe,void* context,bool speechRunning){
   menuEmote=menu;requests={};
   auto req=[&](int region,Asset a,int duration=1,bool red=false){requests[region]={a,duration,red};};
   crash.update(s.get(Boop),v.proxValid,v.proximity,threshold,now);
@@ -182,10 +186,14 @@ void Face::update(const Settings& s,int menu,const Sample& v,int threshold,uint3
     case 16:req(0,Asset::U);req(1,Asset::Blank);req(2,Asset::W);break;
     case 17:req(3,Asset::UwuFull);break;
     case BsodEmote:req(3,Asset::Bsod);break;
+    case SpeakEmote:req(2,Asset::Mouth);break;
+    case ScreamEmote:req(2,speechRunning?Asset::Speak:Asset::Mouth);break;
   }
   if(crash.active()){requests={};req(3,Asset::Bsod);}
   bool whole=regions[3].active||requests[3].asset!=Asset::None;
-  bool micAllowed=(menu<0||s.get(SpeakOverride))&&s.get(Mic)&&v.micValid&&!whole;
+  speech.configure(!whole&&isSpeechEmote(menu)?(menu==SpeakEmote?SpeechMode::Talk:SpeechMode::Scream):SpeechMode::None,
+                   speechRunning,now,rnd);
+  bool micAllowed=!isSpeechEmote(menu)&&(menu<0||s.get(SpeakOverride))&&s.get(Mic)&&v.micValid&&!whole;
   float volume=v.mic*s.speak[SpeakGain];
   if(micAllowed&&volume>=s.speak[SpeakActivation]){speaking=true;speakUntil=now+uint32_t(s.speak[SpeakHold]);}
   speaking=micAllowed&&(volume>=s.speak[SpeakActivation]||before(now,speakUntil));
@@ -208,6 +216,9 @@ void Face::update(const Settings& s,int menu,const Sample& v,int threshold,uint3
 }
 void Face::animate(const Settings& s,uint32_t now){
   slots.advance(now);
+  if(speech.mode!=SpeechMode::None){
+    speakLevel=speakTarget=speech.level(now);lastSpeak=now;return;
+  }
   if(!speakManaged)return;
   float delta=uint32_t(now-lastSpeak)/s.speak[SpeakSmooth];lastSpeak=now;
   if(s.get(SmoothSpeak)||s.get(SmoothTransitions))

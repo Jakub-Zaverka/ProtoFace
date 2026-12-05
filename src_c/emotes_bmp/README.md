@@ -13,7 +13,7 @@ zmensovani a zalamovani. Shodne jsou posunute MPH prechody v obou stromech
 `src` a `src_c`; animovane slzy sleduji posun oka. Fullscreen emotes zustavaji
 beze zmeny.
 
-Vsech 19 emotes z menu ma vlastni 64x32 BMP nahled. Jde o jeden staticky snimek fyzickeho LEVEHO panelu; Clock ukazuje 12:34, Sleep vsechny hvezdy a Slots priklad symbolu.
+Vsech 21 emotes z menu ma vlastni 64x32 BMP nahled. Jde o jeden staticky snimek fyzickeho LEVEHO panelu; Clock ukazuje 12:34, Sleep vsechny hvezdy a Slots priklad symbolu. Speak a Scream ukazuji klidovy stav READY pred stisknutim Select.
 
 Firmware pouziva editovatelne BMP podklady v `../data/faces/`. Slozene emotes pouzivaji puvodni oci, nos a pusu; nove podklady jsou `angry.bmp`, `annoyed.bmp`, `danger.bmp`, `question_full.bmp`, `name.bmp`, `night.bmp`, `slots.bmp` a jejich animacni dily. `clock.bmp` je prazdne pozadi; cislice jsou `clock_0.bmp` az `clock_10.bmp` (10 = dvojtecka). `night.bmp` je mesic; `star_*.bmp` jsou hvezdy. Slzy pouzivaji `tear.bmp`, Slots pouziva `slots*.bmp`, `slot_symbol_*.bmp` a `slot_lamp.bmp`.
 

@@ -16,6 +16,7 @@ struct AnimationInput {
   uint32_t sampledAt=0;
   uint32_t displayRevision=0,transitionResetRevision=0;
   int menuEmote=-1,boopThreshold=225;
+  bool speechRunning=false;
   char clock[6]={'0','0',':','0','0',0};
 };
 struct AnimationStatus {

@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include "slots.h"
+#include "speech.h"
 
 namespace proto {
 // Original Python loop measured about 50 ms. Use one logical tick per 50 ms
@@ -124,8 +125,10 @@ enum class Screen { Main, MainScreen, Emotes, Detail, Settings, Debug, Speak };
 inline constexpr const char* MainItems[] = {"Emotes","Settings","Speak","Debug"};
 inline constexpr const char* EmoteItems[] = {"Hearth","Sleep","Danger","Angry",
   "Question","Slots","Blep","Dead","Annoyed","Name","Clock","Cross",
-  "Narrow","Open eye","OwO","Sad","UwU","UwU Full","BSOD","Back"};
+  "Narrow","Open eye","OwO","Sad","UwU","UwU Full","BSOD","Speak","Scream","Back"};
 constexpr int BsodEmote=18;
+constexpr int SpeakEmote=19,ScreamEmote=20;
+constexpr bool isSpeechEmote(int emote){return emote==SpeakEmote||emote==ScreamEmote;}
 constexpr int EmoteCount=sizeof(EmoteItems)/sizeof(EmoteItems[0]);
 inline constexpr const char* SettingItems[] = {"Display","Brightness","Font","Fan",
   "Boop","Boop Calibrate","Boop Rainbow","Rainbow Override","Mic",
@@ -150,6 +153,7 @@ struct Menu {
   Screen screen=Screen::Main;
   std::array<int,3> selected{{0,0,0}}, scroll{{0,0,0}};
   int emote=-1;
+  bool speechRunning=false;
   // Returns a selected settings index, or -1.
   int action(Action a);
   bool select(int index);
@@ -224,11 +228,13 @@ struct Face {
   float speakLevel=0,speakTarget=0;
   int blinkTicks=0;
   SlotMachine slots;
+  SpeechSimulation speech;
   BoopCrash crash;
   bool boopActive() const { return regions[0].active && regions[0].current==Asset::Open; }
   // randomWord is supplied by hardware or by deterministic host tests.
   void update(const Settings&,int menuEmote,const Sample&,int threshold,
-              uint32_t now,uint32_t randomWord,MorphProbe probe=nullptr,void* context=nullptr);
+              uint32_t now,uint32_t randomWord,MorphProbe probe=nullptr,void* context=nullptr,
+              bool speechRunning=false);
   // Advance only time-based mouth animation between 50 ms logical ticks.
   // Does not advance blink/Slots/motion or retrigger microphone hold.
   void animate(const Settings&,uint32_t now);

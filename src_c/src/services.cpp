@@ -187,7 +187,8 @@ String Oled::settingText(int i,const Settings& s)const{
 void Oled::render(Menu& menu,const Settings& settings,const String& clock,const std::vector<String>& debug){
   if(!present)return;font(settings.font);
   bool slotDetail=menu.screen==Screen::Detail&&menu.emote==5;
-  if(slotDetail||menu.screen==Screen::Speak){scaleNum=scaleDen=1;}
+  bool speechDetail=menu.screen==Screen::Detail&&isSpeechEmote(menu.emote);
+  if(slotDetail||speechDetail||menu.screen==Screen::Speak){scaleNum=scaleDen=1;}
   display.clearDisplay();
   int l=menu.list(),row=0,cw=charWidth(),lh=lineHeight();std::vector<String> lines;
   auto wrap=[&](String value){do{
@@ -211,6 +212,10 @@ void Oled::render(Menu& menu,const Settings& settings,const String& clock,const 
       if(used&&used+rows[i]>budget)break;
       wrap((i==menu.selected[l]?String("> "):String("  "))+labels[i]);used+=rows[i];if(used>=budget)break;
     }
+  }else if(speechDetail){
+    wrap(EmoteItems[menu.emote]);wrap(menu.speechRunning?"RUNNING":"READY");
+    wrap(menu.speechRunning?"SELECT = STOP":"SELECT = START");
+    wrap("PREV/NEXT = BACK");
   }else if(slotDetail){
     wrap("Slots");wrap(slots.spinning?"TOCENI...":"BOOP = START");
     for(int reel=0;reel<3;reel++){
@@ -257,6 +262,13 @@ void Oled::snapshot(JsonDocument& doc,Menu& menu,const Settings& s,const String&
         e["display_value"]=settingText(i,s);}}
   }else{doc["selected_index"]=nullptr;
     if(menu.screen==Screen::Detail){auto e=items.add<JsonObject>();e["index"]=0;e["label"]=EmoteItems[menu.emote];e["selected"]=true;
+      if(isSpeechEmote(menu.emote)){
+        doc["speech_running"]=menu.speechRunning;
+        e["display_value"]=menu.speechRunning?"RUNNING":"READY";
+        auto hint=items.add<JsonObject>();hint["index"]=1;
+        hint["label"]=menu.speechRunning?"Select / OK = STOP":"Select / OK = START";
+        hint["selected"]=false;
+      }
       if(menu.emote==5){
         auto slot=doc["slots"].to<JsonObject>();slot["spinning"]=slots.spinning;slot["has_result"]=slots.hasResult;
         slot["spin_id"]=slots.spinId;slot["result"]=slotOutcomeName(slots.outcome);

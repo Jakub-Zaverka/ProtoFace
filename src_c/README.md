@@ -1,5 +1,19 @@
 # ProtoFace portal - C++
 
+Emotes `Speak` a `Scream` (indexy 19 a 20, za BSOD) simuluji mluveni bez
+mikrofonu. Po otevreni emote je stav READY; dalsi Select / OK zapne animaci,
+opetovny ji zastavi. PREV/NEXT nebo Back ji zastavi a vrati seznam. Ovladaji
+se shodne fyzickymi tlacitky, ESP-NOW controllerem a webovym OK. Nastaveni
+Mic, Speak Override ani Smooth Speak nejsou pro simulaci nutna.
+
+Speak strida nahodne vysoke slabiky s plynulym rozbehem a doznenim, kratkymi
+mezerami a delsi pauzou po 3 az 8 slabikach. Scream otevre pusu behem 160 ms
+a pak ji drzi na 90 az 100 % s drobnym kolisanim. Speak pouziva mouth BMP,
+Scream otevrenou mouth_speak BMP; obe respektuji nastaveny Speak Stretch.
+V klidu se vraci mouth BMP.
+Jde pouze o animaci, bez zvukoveho vystupu. Puvodni indexy emotes zustavaji
+zachovane. Pro tuto zmenu staci nahrat firmware, LittleFS pouziva stejne assety.
+
 Samostatny PlatformIO projekt pro **Adafruit MatrixPortal S3**, Arduino framework
 od Espressif. Funkcni specifikace: [puvodni README](../src/README.md), zejmena
 UC01-UC16. Puvodni Python firmware zustava v `../src/`.
@@ -479,7 +493,7 @@ Vsechny emotes ted pouzivaji BMP artwork v `data/faces/`, vcetne drive procedura
 
 Tri samostatne boopy s mezerou nejvyse 2 sekundy mezi sousednimi boopy spusti fullscreen `BSOD` na 5 sekund. Sekvence boop -> 2 s -> boop -> 2 s -> boop tedy plati; delsi mezera zacne pocitani znovu od jednoho. Potom se vrati predchozi vybrany emote (nebo bezny oblicej). Kazdy boop vyzaduje uvolneni senzoru alespon 3 jednotky pod prahem; hrany blize nez 150 ms se ignoruji. Drzena ruka ani vypadek cteni nevytvari dalsi boopy. Vypnuti Boop v Settings automaticky crash zrusi a vynuluje pocitadlo.
 
-BSOD je take samostatna posledni polozka Emotes pred Back (starsi indexy emotes zustavaji stejne). Pri rucnim vyberu zustane aktivni do odchodu z emote. Artwork je `data/faces/bsod.bmp`, 64x32, modre pozadi a bile `:(`, `BOOP ERROR`, `REBOOT...`. Behem BSOD je potlacen mikrofon i rainbow, text se na obou panelech zobrazuje citelne. Automaticky crash prerusi i Slots, rozbehnute toceni se zrusi. Jde pouze o emote; firmware se nerestartuje.
+BSOD je take samostatna polozka Emotes na indexu 18; za ni nasleduji Speak, Scream a Back (starsi indexy emotes zustavaji stejne). Pri rucnim vyberu zustane aktivni do odchodu z emote. Artwork je `data/faces/bsod.bmp`, 64x32, modre pozadi a bile `:(`, `BOOP ERROR`, `REBOOT...`. Behem BSOD je potlacen mikrofon i rainbow, text se na obou panelech zobrazuje citelne. Automaticky crash prerusi i Slots, rozbehnute toceni se zrusi. Jde pouze o emote; firmware se nerestartuje.
 
 
 ### Automaticky boop senzor: APDS9960 / VL53L1X

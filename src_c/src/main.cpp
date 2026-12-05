@@ -48,6 +48,7 @@ AnimationInput animationInput(){
   AnimationInput input;
   input.settings=settings;input.samples=samples;input.sampledAt=sampledAt;
   input.menuEmote=oled.ready()?menu.activeEmote():-1;
+  input.speechRunning=menu.speechRunning;
   input.boopThreshold=sensors.usesTof()?127:tracker.threshold;
   input.samples.proxValid=input.samples.proxValid&&(sensors.usesTof()||tracker.ready());
   input.displayRevision=displayRevision;input.transitionResetRevision=transitionResetRevision;
@@ -359,7 +360,7 @@ void logicStep(){
   // Match Python's simultaneous-input order. Do not turn confirm into a cursor-up.
   Screen inputScreen=menu.screen;
   if(oled.ready()&&inputScreen==Screen::Debug){if(prev||next||confirm)action(Action::Back);}
-  else if(oled.ready()&&menu.list()<0){if(prev||next)action(Action::Back);}
+  else if(oled.ready()&&menu.list()<0){if(prev||next)action(Action::Back);else if(confirm)action(Action::Ok);}
   else{if(prev)action(Action::Up);if(next)action(Action::Down);if(confirm)action(Action::Ok);}
   if(menu.screen==Screen::Debug&&(!wasDebug||uint32_t(now-lastDebug)>=1000)){updateDebug();lastDebug=now;}
   oled.render(menu,settings,clockText(),debug);perf.endSection();

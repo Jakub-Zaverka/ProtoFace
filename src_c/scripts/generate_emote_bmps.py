@@ -87,6 +87,7 @@ def previews():
         "OwO": ["eye_open", "blank", "wwww"],
         "Sad": ["sad_eye", "nose", "sad_mouth"],
         "UwU": ["u", "blank", "wwww"], "UwU Full": ["uwu_text"], "BSOD": ["bsod"],
+        "Speak": ["eye", "nose", "mouth"], "Scream": ["eye", "nose", "mouth"],
     }
     def paste(canvas, name, x, y, red=False, transparent=False):
         image = read_bmp(FACES / (name + ".bmp"))

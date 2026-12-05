@@ -185,10 +185,11 @@ void faceTests(){
   v.micValid=true;s.set(Mic,false);f.update(s,8,v,225,1600,1);assert(f.speakTarget==0);
   s.set(Mic,true);
   Menu em;em.screen=Screen::Emotes;em.selected[1]=17;
-  assert(em.count()==20);em.action(Action::Ok);assert(em.activeEmote()==17);
+  assert(em.count()==22);em.action(Action::Ok);assert(em.activeEmote()==17);
   em.action(Action::Back);em.action(Action::Down);em.action(Action::Ok);
   assert(em.activeEmote()==BsodEmote);
-  em.action(Action::Back);em.action(Action::Down);em.action(Action::Ok);
+  em.action(Action::Back);assert(em.select(EmoteCount-1));
+  em.action(Action::Ok);
   assert(em.screen==Screen::Main);
   // Custom sensitivity, gain, hold and smoothing are applied to the live model.
   f=Face{};s.speak[SpeakGain]=2;s.speak[SpeakActivation]=4;
@@ -520,4 +521,48 @@ void tofBoopTests(){
   t.reset();for(uint32_t ms=0;ms<=3000;ms+=50)t.update(52,true,0xffffff00u+ms,10);
   assert(t.ready());
 }
-int main(){tofBoopTests();settingsTests();inputTests();boopTests();boopCrashTests();faceTests();graphicsMathTests();regionTransitionTests();snapshotTests();independentAnimationTests();stationAttemptsTests();restartTests();panelTests();slotMachineTests();std::cout<<"14 C++ test groups passed\n";}
+void speechSimulationTests(){
+  for(int emote:{SpeakEmote,ScreamEmote}){
+    Menu menu;menu.screen=Screen::Emotes;assert(menu.select(emote));
+    menu.action(Action::Ok);assert(menu.activeEmote()==emote&&!menu.speechRunning);
+    menu.action(Action::Ok);assert(menu.speechRunning);
+    menu.action(Action::Ok);assert(!menu.speechRunning);
+    menu.action(Action::Ok);menu.action(Action::Back);assert(!menu.speechRunning);
+    assert(menu.screen==Screen::Emotes);
+  }
+  SpeechSimulation talk,other,scream;
+  talk.configure(SpeechMode::Talk,true,0,1234);
+  other.configure(SpeechMode::Talk,true,0,1234);
+  scream.configure(SpeechMode::Scream,true,0,42);
+  float previous=0;int quiet=0,loud=0;
+  for(uint32_t now=0;now<30000;now+=10){
+    float level=talk.level(now);
+    assert(level==other.level(now)&&level>=0&&level<=1);
+    assert(std::abs(level-previous)<.26f);previous=level;
+    quiet+=level<.05f;loud+=level>.6f;
+    float shouting=scream.level(now);assert(shouting>=0&&shouting<=1);
+    if(now>=160)assert(shouting>=.89f);
+  }
+  assert(quiet>100&&loud>100);
+  talk.configure(SpeechMode::Talk,false,30000,1234);assert(talk.level(30010)==0);
+  scream.configure(SpeechMode::Scream,true,0xfffffff0u,42);
+  // Restart, then cross millis() wrap without losing the attack envelope.
+  scream.configure(SpeechMode::Scream,false,0xfffffff0u,42);
+  scream.configure(SpeechMode::Scream,true,0xfffffff0u,42);
+  assert(scream.level(64)>.4f&&scream.level(144)>=.89f);
+  Settings settings;settings.set(Mic,false);Sample silent;Face face;
+  face.update(settings,SpeakEmote,silent,225,0,1234,nullptr,nullptr,false);
+  assert(face.speakLevel==0&&face.regions[2].shown()==Asset::Mouth);
+  face.update(settings,SpeakEmote,silent,225,50,1234,nullptr,nullptr,true);
+  face.animate(settings,100);assert(face.speakLevel>0&&!face.boopActive());
+  face.update(settings,SpeakEmote,silent,225,150,1234,nullptr,nullptr,false);
+  assert(face.speakLevel==0);
+  settings.set(Mic,true);settings.set(SpeakOverride,true);silent.micValid=true;silent.mic=100;
+  face.update(settings,ScreamEmote,silent,225,200,1234,nullptr,nullptr,false);
+  assert(face.speakLevel==0); // Selected demos ignore the real microphone.
+  face.update(settings,ScreamEmote,silent,225,250,1234,nullptr,nullptr,true);
+  face.animate(settings,450);assert(face.speakLevel>=.89f);
+  face.update(settings,1,silent,225,500,1234,nullptr,nullptr,true);
+  assert(face.speakLevel==0&&face.speech.mode==SpeechMode::None);
+}
+int main(){tofBoopTests();settingsTests();inputTests();boopTests();boopCrashTests();faceTests();graphicsMathTests();regionTransitionTests();snapshotTests();independentAnimationTests();stationAttemptsTests();restartTests();panelTests();slotMachineTests();speechSimulationTests();std::cout<<"15 C++ test groups passed\n";}
