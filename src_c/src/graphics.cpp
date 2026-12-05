@@ -165,7 +165,7 @@ void Graphics::dynamic(Layer& l,Asset a,const Face& face,const String& clock,uin
     auto tearImage=assets.bitmap("tear");
     for(int tear=0;tear<2;tear++){
       int y=sadTearY(uint32_t(now-l.start),tear);if(y<0)continue;
-      blit(tearImage,(tear?16:26)-2,y,1.f,0,0,32,16);
+      blit(tearImage,(tear?16:26)-2-3,y,1.f,0,0,32,16);
     }
   }
   else if(a==Asset::Night){

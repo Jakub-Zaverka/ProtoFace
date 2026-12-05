@@ -73,6 +73,9 @@ int main(int argc,char** argv){
     c.fillTriangle(4,8,25,13,6,15,color);
     c.fillTriangle(6,15,25,13,23,15,color);
 
+    // Keep generated eyes aligned with the editable eye BMPs: toward the nose.
+    for(int y=0;y<16;y++)for(int x=0;x<32;x++)
+      c.drawPixel(x,y,x+3<32?c.getBuffer()[y*64+x+3]:0);
     write(a==Asset::Angry?"angry":"annoyed",32,16);
   }
   {
