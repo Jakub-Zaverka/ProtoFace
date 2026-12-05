@@ -432,6 +432,11 @@ odstinu do cerne (pri 0.4 celkem 66). Host testy overuji, ze nova paleta na
 hrube kroky; sousedni nastaveni mohou vypadat shodne. Opravu je nutne
 potvrdit na fyzickem panelu.
 
+Boop Rainbow pouziva vzdy jas 1.0 pro duhove pixely, aby byly pri vsech
+nastavenich Brightness stejne barevne. Po skonceni boopu se pouzije nastaveny
+jas. Samotny Rainbow Override nadale respektuje Brightness; cervene emotes
+a chranene fullscreen barvy si zachovavaji svoji prioritu i nastaveny jas.
+
 ### Prechody vsech menu emotes
 
 Smooth Transitions nyni doplnuje 200ms presun pixelu celeho skutecne zobrazeneho snimku pri kazde zmene menu emote, vcetne navratu na vychozi oblicej. Pokryva Angry, Annoyed, Question, Danger, Sleep, Name, Clock, Slots a UwU Full i kombinace mezi nimi. Pri preruseni vychazi z aktualniho zobrazeneho snimku. Dynamicke animace bezi dal. Puvodni MPH morphy zustavaji; nove fullscreen prechody nevyzaduji dalsi filesystem assety. Pixely se paruji s nejblizsim volnym cilem stejne jako v MPH generatoru, kazdy panel samostatne; neparove body postupne zhasnou/rozsviti se. Pohybove zaznamy vznikaji jednou pri prepnuti v RAM, takze funguji i pro aktualni hodiny a hvezdy. Vypnutim Smooth Transitions se presun vypne.
