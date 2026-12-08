@@ -537,3 +537,18 @@ mezi dotyky ponechte priblizne 300 ms v klidove poloze. Aktivace boopu
 zustava okamzita; limit mezi zapocitanymi dotyky zustava 2 s.
 Host regrese zahrnuje kratke 50/100ms propady, vypadky, tri skutecne dotyky,
 prechod ToF -> BSOD s kolisanim pri prvnich dvou dotycich a preteceni casu.
+
+### Snow overlay
+
+Flakes randomly use a 2x2 square or a 3x3 plus shape. A new flake spawns every
+50 ms, doubling the original accumulation rate.
+In Settings (OLED or web), enable `Falling Snow` for falling white flakes that
+collect at the bottom of both panels (up to the full 32-pixel panel height). `Snow Shake`
+loosens about a quarter of the bank on a sharp acceleration change. Small
+patches disappear every 100 ms, with a 1.5 s trigger cooldown. Falling flakes
+continue normally; disable Snow Shake to stop pending shedding.
+`Accelerometer` controls face movement independently: either function, both,
+or neither can be enabled. Snow clearing still reads the sensor when face
+movement is off. Turning snow off clears the overlay. These switches persist
+in PFS7; older settings migrate with snow off and shake clearing enabled.
+The shake threshold (8 m/s? between samples) needs confirmation on hardware.

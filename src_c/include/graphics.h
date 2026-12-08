@@ -1,5 +1,6 @@
 #pragma once
 #include "core.h"
+#include "snow.h"
 #include <Adafruit_Protomatter.h>
 #include <FS.h>
 #include <map>
@@ -25,6 +26,7 @@ class AssetStore {
 };
 class Graphics {
   AssetStore assets;
+  SnowOverlay snow;
   std::unique_ptr<Adafruit_Protomatter> matrix;
   std::unique_ptr<GFXcanvas16> dynamicCanvas;
   struct Layer {
@@ -56,6 +58,7 @@ class Graphics {
   bool begin(const Settings&);
   void end();
   void motion(const Sample&,bool enabled,bool fullscreen);
+  void weather(const Sample& sample,const Settings& settings){snow.update(sample,settings.get(FallingSnow),settings.get(SnowShake));}
   void render(const Face&,const Settings&,uint32_t now,const String& clock,bool logicalTick=true);
   bool ready()const{return bool(matrix);}
   void finishTransitions(){menuTransition.active=false;menuMoves.clear();for(auto& layer:layers){layer.morph={};layer.shown=Asset::None;layer.lastFrame=-1;}}

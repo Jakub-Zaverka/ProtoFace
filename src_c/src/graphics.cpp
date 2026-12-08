@@ -84,11 +84,11 @@ bool Graphics::begin(const Settings& s){
   for(int i=0;i<256;i++)wheel[i]=rainbowColor(uint8_t(i));
   for(int i=0;i<4;i++){layers[i]=Layer{};layers[i].bitmap.width=i==0||i==1?32:64;
     layers[i].bitmap.height=i==3?32:16;layers[i].bitmap.pixels.resize(layers[i].bitmap.width*layers[i].bitmap.height);}
-  x={{1,32,0,0}};y={{0,0,16,0}};phase=cadence=0;menuTransition={};menuMoves.clear();force=true;return true;
+  snow=SnowOverlay{};x={{1,32,0,0}};y={{0,0,16,0}};phase=cadence=0;menuTransition={};menuMoves.clear();force=true;return true;
 }
 void Graphics::end(){if(matrix){matrix->fillScreen(0);matrix->show();matrix.reset();}dynamicCanvas.reset();for(auto& l:layers)l=Layer{};assets.clear();}
 void Graphics::motion(const Sample& v,bool enabled,bool fullscreen){
-  if(!enabled||fullscreen||!v.motionValid)return;
+  if(!enabled||fullscreen||!v.motionValid){x={{1,32,0,0}};y={{0,0,16,0}};return;}
   if(std::abs(v.dx)>1||std::abs(v.dy)>1||std::abs(v.dz)>1){
     for(int i=0;i<4;i++){// Saturation prevents undefined signed overflow on sustained tilt.
       x[i]=std::max(-4096,std::min(4096,x[i]-int(v.dx)));y[i]=std::max(-4096,std::min(4096,y[i]+int(v.dy)));}
@@ -263,6 +263,7 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
     if(menuTransition.active)renderPixelMoves(menuMoves,frame.data(),128,32,elapsed);
     else menuMoves.clear();
   }
+  if(settings.get(FallingSnow))snow.draw(frame.data(),scalePanelColor(0xffff,Brightness[settings.brightness]));
   if(force||frame!=previous){std::copy(frame.begin(),frame.end(),matrix->getBuffer());matrix->show();previous=frame;force=false;}
 }
 }

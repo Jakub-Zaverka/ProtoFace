@@ -72,6 +72,7 @@ void AnimationWorker::run(){
     Sample sample=animationSample(input,now);
     if(graphics.ready()){
       if(logicalTick){
+        graphics.weather(sample,input.settings);
         graphics.motion(sample,input.settings.get(Accel),face.regions[3].active);
         face.update(input.settings,input.menuEmote,sample,input.boopThreshold,now,esp_random(),
           [](void* g,Asset a,Asset b,int w,int h){return static_cast<Graphics*>(g)->hasMorph(a,b,w,h);},&graphics,input.speechRunning);

@@ -1,4 +1,5 @@
 #include "core.h"
+#include "snow.h"
 #include "animation_state.h"
 #include "panels.h"
 #include <cassert>
@@ -8,10 +9,42 @@
 using namespace proto;
 
 void settingsTests(){
+  for(int mask=0;mask<8;++mask){
+    Settings s;s.set(Accel,mask&1);s.set(FallingSnow,mask&2);s.set(SnowShake,mask&4);
+    auto bytes=s.encode();Settings loaded;assert(loaded.import(bytes.data(),bytes.size()));
+    assert(loaded.get(Accel)==bool(mask&1)&&loaded.get(FallingSnow)==bool(mask&2)&&loaded.get(SnowShake)==bool(mask&4));
+  }
+  SnowOverlay snow;Sample motion;
+  for(int i=0;i<1000;++i)snow.update(motion,true,true);
+  assert(snow.settled()>0);
+  motion.motionValid=true;snow.update(motion,true,true);
+  int beforeShake=snow.settled();
+  motion.dx=12;snow.update(motion,true,true);
+  assert(snow.settled()>beforeShake-10); // No instantaneous full clear.
+  for(int i=0;i<30;++i)snow.update(motion,true,true);
+  assert(snow.settled()>beforeShake/2&&snow.settled()<beforeShake-20);
+  // Disabling shake cancels pending shedding immediately.
+  int paused=snow.settled();
+  for(int i=0;i<10;++i)snow.update(motion,true,false);
+  assert(snow.settled()>=paused);
+  for(int i=0;i<1000;++i)snow.update(motion,true,false);
+  int accumulated=snow.settled();motion.dx=-12;snow.update(motion,true,false);
+  assert(snow.settled()>=accumulated);
+  snow.update(motion,false,true);assert(snow.settled()==0);
+  // Snow grows through the mouth and eye regions, up to the panel top.
+  for(int i=0;i<30000;++i)snow.update(motion,true,false);
+  assert(snow.settled()==128*32);
+  std::array<uint16_t,128*32+2> snowFrame{};
+  snowFrame.front()=0x1234;snowFrame.back()=0x5678;
+  snow.draw(snowFrame.data()+1,0xffff);
+  assert(snowFrame.front()==0x1234&&snowFrame.back()==0x5678);
+  for(int i=1;i<=128*32;++i)assert(snowFrame[i]==0xffff);
+  snow.update(motion,false,true);assert(snow.settled()==0);
+
   Settings effects;assert(effects.get(WhiskerWind)&&effects.get(NoseBreathing));
   effects.set(WhiskerWind,false);effects.set(NoseBreathing,false);
   auto disabled=effects.encode();Settings reloaded;
-  assert(disabled[3]=='6'&&reloaded.import(disabled.data(),disabled.size()));
+  assert(disabled[3]=='7'&&reloaded.import(disabled.data(),disabled.size()));
   assert(!reloaded.get(WhiskerWind)&&!reloaded.get(NoseBreathing));
   effects.set(WhiskerWind,true);auto mixed=effects.encode();
   assert(reloaded.import(mixed.data(),mixed.size()));
@@ -26,6 +59,9 @@ void settingsTests(){
     record[9]=255;assert(loaded.import(record.data(),record.size())&&loaded.boopThreshold==2);
     record[3]='5';assert(loaded.import(record.data(),9)&&loaded.boopThreshold==2);
   }
+  auto v6record=effects.encode();v6record[3]='6';
+  Settings upgraded;assert(upgraded.import(v6record.data(),10));
+  assert(!upgraded.get(FallingSnow)&&upgraded.get(SnowShake));
   SpeakSettings audio;assert(audio.valid());
   for(int i=0;i<SpeakParamCount;i++){
     auto invalid=audio;invalid.values[i]=-1;assert(!invalid.valid());

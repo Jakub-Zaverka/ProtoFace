@@ -23,12 +23,12 @@ void Config::load(Settings& s){
     }else{int hash=value.indexOf('#');if(hash>=0)value=value.substring(0,hash);value.trim();}
     values[key]=value;
   }
-  for(int i=0;i<16;i++)if(i!=Wifi&&values.count(FlagKeys[i]))s.set(Flag(i),get(FlagKeys[i])=="true");
+  for(int i=0;i<18;i++)if(i!=Wifi&&values.count(FlagKeys[i]))s.set(Flag(i),get(FlagKeys[i])=="true");
   if(values.count("SSD1306_ON"))s.oled=get("SSD1306_ON")=="true";
   Preferences prefs;
   bool saved=false;
   if(prefs.begin("protoface",true)){
-    uint8_t b[10];size_t n=prefs.getBytesLength("pfs");
+    uint8_t b[12];size_t n=prefs.getBytesLength("pfs");
     if(n<=sizeof(b)&&n>=5){prefs.getBytes("pfs",b,n);saved=s.import(b,n);}
     JsonDocument doc;
     if(!deserializeJson(doc,prefs.getString("speak",""))){
@@ -43,7 +43,7 @@ void Config::load(Settings& s){
     prefs.end();
   }
   // Optional one-time export from CircuitPython NVM. Never overwrite a newer NVS record.
-  if(!saved){File legacy=LittleFS.open("/runtime.pfs","r");uint8_t b[10];
+  if(!saved){File legacy=LittleFS.open("/runtime.pfs","r");uint8_t b[12];
     if(legacy){size_t n=legacy.read(b,sizeof(b));if(s.import(b,n))save(s);}}
   s.deriveWifi();
 }
@@ -136,7 +136,7 @@ Sample Sensors::read(const Settings& s,uint32_t now){
       }
     }
   }
-  if(!s.get(Accel)){accReady=false;accCount=0;accSum={};}
+  if(!s.get(Accel)&&!(s.get(FallingSnow)&&s.get(SnowShake))){accReady=false;accCount=0;accSum={};}
   else{
     if(!accReady&&!before(now,accRetry)){
       accAddress=ack(0x19)?0x19:0x18;accReady=lis.begin(accAddress);accRetry=now+1000;accCount=0;accSum={};

@@ -9,7 +9,10 @@ AP_PASSWORD=""
 DEVICE_HOSTNAME="protogen"
 
 
+# Face movement and snow clearing are independent.
 ACCELEROMETER_ON = true
+FALLING_SNOW_ON = false
+SNOW_SHAKE_ON = true
 MIC_ON = true
 SMOOTH_SPEAK_ON = false
 SPEAK_OVERRIDE_ON = false
