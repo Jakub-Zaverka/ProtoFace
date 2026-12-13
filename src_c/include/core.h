@@ -24,11 +24,11 @@ inline bool before(uint32_t now, uint32_t deadline) {
 }
 enum Flag { Accel=0, Mic=1, Boop=2, Wifi=3, Verbose=4, Blink=5,
   Display=6, BoopRainbow=7, RainbowOverride=8, WifiConnect=9,
-  WifiBroadcast=10, SmoothTransitions=11, SmoothSpeak=12, SpeakOverride=13, WhiskerWind=14, NoseBreathing=15, FallingSnow=16, SnowShake=17, SnowMelt=18 };
+  WifiBroadcast=10, SmoothTransitions=11, SmoothSpeak=12, SpeakOverride=13, WhiskerWind=14, NoseBreathing=15, FallingSnow=16, SnowShake=17, SnowMelt=18, Festive=19 };
 inline constexpr const char* FlagKeys[] = {"ACCELEROMETER_ON", "MIC_ON",
   "APDS_ON", "WIFI_ON", "VERBOSE", "BLINK_ON", "DISPLAY_ON",
   "BOOP_RAINBOW_ON", "RAINBOW_OVERRIDE_ON", "WIFI_CONNECT_ON",
-  "WIFI_BROADCAST_ON", "SMOOTH_TRANSITIONS_ON", "SMOOTH_SPEAK_ON", "SPEAK_OVERRIDE_ON", "WHISKER_WIND_ON", "NOSE_BREATHING_ON", "FALLING_SNOW_ON", "SNOW_SHAKE_ON", "SNOW_MELT_ON"};
+  "WIFI_BROADCAST_ON", "SMOOTH_TRANSITIONS_ON", "SMOOTH_SPEAK_ON", "SPEAK_OVERRIDE_ON", "WHISKER_WIND_ON", "NOSE_BREATHING_ON", "FALLING_SNOW_ON", "SNOW_SHAKE_ON", "SNOW_MELT_ON", "FESTIVE_ON"};
 enum SpeakParam { SpeakActivation,SpeakFloor,SpeakFull,SpeakGain,SpeakHold,SpeakSmooth,SpeakStretch,SpeakParamCount };
 inline constexpr const char* SpeakKeys[]={"activation","floor","full","gain","hold_ms","smooth_ms","stretch_px"};
 struct SpeakSettings {
@@ -136,7 +136,7 @@ inline constexpr const char* SettingItems[] = {"Display","Brightness","Font","Fa
   "Boop","Boop Calibrate","Boop Rainbow","Rainbow Override","Mic",
   "Smooth Speak","Speak Override","Blink","Smooth Transitions","Accelerometer",
   "Whisker Wind","Nose Breathing",
-  "Wifi_Broadcast","Wifi_Connect","Verbose","Boop Threshold","HW Reset","Falling Snow","Snow Shake","Snow Melt","Melt Speed","Back"};
+  "Wifi_Broadcast","Wifi_Connect","Verbose","Boop Threshold","HW Reset","Falling Snow","Snow Shake","Snow Melt","Melt Speed","Festive","Back"};
 constexpr int BoopThresholdSetting=19;
 constexpr int HwResetSetting=20;
 constexpr int SnowMeltSpeedSetting=24;
@@ -144,7 +144,7 @@ constexpr int SettingCount=sizeof(SettingItems)/sizeof(SettingItems[0]);
 constexpr int BackSetting=SettingCount-1;
 inline constexpr int SettingFlags[] = {Display,-1,-1,-1,Boop,-1,BoopRainbow,
   RainbowOverride,Mic,SmoothSpeak,SpeakOverride,Blink,SmoothTransitions,Accel,
-  WhiskerWind,NoseBreathing,WifiBroadcast,WifiConnect,Verbose,-1,-1,FallingSnow,SnowShake,SnowMelt,-1,-1};
+  WhiskerWind,NoseBreathing,WifiBroadcast,WifiConnect,Verbose,-1,-1,FallingSnow,SnowShake,SnowMelt,-1,Festive,-1};
 static_assert(sizeof(SettingFlags)/sizeof(SettingFlags[0])==SettingCount,"Setting metadata must match menu");
 struct RestartRequest {
   bool pending=false;
@@ -199,6 +199,7 @@ struct MenuTransition {
     return ms<200?ms:200;
   }
 };
+uint16_t festiveRegionColor(uint16_t source,int region,uint32_t now);
 uint16_t blendPanelColor(uint16_t from,uint16_t to,uint32_t elapsed);
 // Returns the tear tip row, or -1 during its initial delay / cycle pause.
 int sadTearY(uint32_t elapsed,int tear);

@@ -563,3 +563,13 @@ Existing taller banks also thaw gradually. There is no sinusoidal modulation.
 `Melt Speed` uses a web slider from 1 to 200% (default 100%) to control the
 thaw phase: 40.8..200 bank pixels/s, 120 pixels/s at 100%. The value saves on
 release and persists in PFS9. On OLED, Select cycles through the speed presets.
+
+### Festive colors
+
+Enable `Festive` in OLED or web Settings for a red, green and white face.
+Eyes, nose and mouth each have their own offset in a 24-second cycle: six
+seconds holding each color, then a two-second transition. Both eyes match.
+This takes precedence over rainbow and red regional effects while enabled.
+Fullscreen artwork and the white snow overlay retain their original colors.
+Brightness is applied once at final composition. `FESTIVE_ON` is also supported
+in settings.toml; the switch persists with the other flags and defaults off.

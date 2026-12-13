@@ -32,7 +32,7 @@ bool Settings::import(const uint8_t* b,size_t n) {
   if(!current){set(WhiskerWind,true);set(NoseBreathing,true);}
   for(int i=0;i<(current?16:14);i++) if(size_t(i/8)<flagBytes)
     set(static_cast<Flag>(i),b[4+i/8]&(1<<(i%8)));
-  set(FallingSnow,v7&&(b[10]&1));set(SnowShake,!v7||(b[10]&2));set(SnowMelt,v7&&(b[10]&4));
+  set(FallingSnow,v7&&(b[10]&1));set(SnowShake,!v7||(b[10]&2));set(SnowMelt,v7&&(b[10]&4));set(Festive,v7&&(b[10]&8));
   boopThreshold=v6&&b[9]<BoopThresholdCount?b[9]:2;
   if(b[3]=='4'||current) {
     brightness=b[6]<5?b[6]:2; font=b[7]<3?b[7]:0; fan=b[8]<3?b[8]:0;
@@ -243,6 +243,14 @@ uint16_t blendPanelColor(uint16_t from,uint16_t to,uint32_t elapsed){
   auto neutral=[](uint16_t c){return ((c>>11)&31)==(c&31)&&((c>>6)&31)==(c&31);};
   if(neutral(from)&&neutral(to))g=(r<<1)|(r>>4);
   return uint16_t((r<<11)|(g<<5)|b);
+}
+uint16_t festiveRegionColor(uint16_t source,int region,uint32_t now){
+  if(!source||region<0||region>=3)return source;
+  const uint16_t colors[]={0xf800,0x07e0,0xffff};
+  // Each region holds its own color for six seconds, then blends for two.
+  uint32_t phase=(now%24000+uint32_t(region)*8000)%24000;
+  int index=phase/8000;uint32_t step=phase%8000;
+  return step<6000?colors[index]:blendPanelColor(colors[index],colors[(index+1)%3],(step-6000)/10);
 }
 int stretchedMouthRow(int row,int top,int bottom,int growth){
   if(growth>0&&row>=top-growth&&row<=bottom)

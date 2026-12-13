@@ -14,6 +14,18 @@ void settingsTests(){
     auto bytes=s.encode();Settings loaded;assert(loaded.import(bytes.data(),bytes.size()));
     assert(loaded.get(Accel)==bool(mask&1)&&loaded.get(FallingSnow)==bool(mask&2)&&loaded.get(SnowShake)==bool(mask&4)&&loaded.get(SnowMelt)==bool(mask&8));
   }
+  Settings festive;assert(!festive.get(Festive));festive.set(Festive,true);
+  auto festiveRecord=festive.encode();Settings festiveLoaded;
+  assert(festiveLoaded.import(festiveRecord.data(),festiveRecord.size())&&festiveLoaded.get(Festive));
+  festiveRecord[3]='6';assert(festiveLoaded.import(festiveRecord.data(),10)&&!festiveLoaded.get(Festive));
+  assert(festiveRegionColor(0,0,7000)==0);
+  assert(festiveRegionColor(0x1234,3,7000)==0x1234); // Fullscreen art untouched.
+  assert(festiveRegionColor(0xffff,0,0)==0xf800);
+  assert(festiveRegionColor(0xffff,1,0)==0x07e0);
+  assert(festiveRegionColor(0xffff,2,0)==0xffff);
+  assert(festiveRegionColor(0xffff,0,24000)==festiveRegionColor(0xffff,0,0));
+  assert(festiveRegionColor(0xffff,0,7000)!=festiveRegionColor(0xffff,0,6000));
+  assert(festiveRegionColor(0xffff,0,8000)==0x07e0);
   Settings speedSetting;
   for(int percent:{1,10,50,100,150,200}){
     speedSetting.snowMeltSpeed=percent;auto bytes=speedSetting.encode();Settings loaded;

@@ -228,7 +228,8 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
   for(int side=0;side<PanelCount;side++)for(int idx:order){
     if((whole&&idx!=3)||(!whole&&idx==3))continue;
     auto& l=layers[idx];int w=l.bitmap.width,h=l.bitmap.height;
-    bool rainbowLayer=rainbow&&!l.red&&l.shown!=Asset::Danger&&l.shown!=Asset::Bsod;
+    bool festiveLayer=settings.get(Festive)&&idx<3;
+    bool rainbowLayer=!festiveLayer&&rainbow&&!l.red&&l.shown!=Asset::Danger&&l.shown!=Asset::Bsod;
     // Boop keeps the same rainbow palette at every brightness setting.
     float brightness=boopRainbow&&rainbowLayer?1.f:Brightness[settings.brightness];
     const auto& panel=Panels[side];
@@ -252,7 +253,8 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
       if(!panel.contains(destX,destY))continue;
       uint16_t color=l.bitmap.pixels[sourceY*w+xx];
       if(idx==2&&yy<0&&!color)continue;
-      if(color){if(l.red)color=panelColor(255,0,0,assets.brightness);
+      if(color){if(festiveLayer)color=festiveRegionColor(color,idx,now);
+        else if(l.red)color=panelColor(255,0,0,assets.brightness);
         else if(rainbowLayer)color=wheel[(localX*10+yy*16+phase*8)&255];}
       frame[destY*128+destX]=scalePanelColor(color,brightness);
     }
