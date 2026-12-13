@@ -16,7 +16,10 @@ bool SpeakSettings::valid()const{
 bool Settings::import(const uint8_t* b,size_t n) {
   if(n<5) return false;
   size_t flagBytes=0;
-  bool v7=!std::memcmp(b,"PFS7",4);
+  bool v9=!std::memcmp(b,"PFS9",4);
+  bool v8=v9||!std::memcmp(b,"PFS8",4);
+  if(v8&&n<13)return false;
+  bool v7=v8||!std::memcmp(b,"PFS7",4);
   if(v7&&n<12)return false;
   bool v6=v7||!std::memcmp(b,"PFS6",4);
   if(v6&&n<10)return false;
@@ -29,15 +32,16 @@ bool Settings::import(const uint8_t* b,size_t n) {
   if(!current){set(WhiskerWind,true);set(NoseBreathing,true);}
   for(int i=0;i<(current?16:14);i++) if(size_t(i/8)<flagBytes)
     set(static_cast<Flag>(i),b[4+i/8]&(1<<(i%8)));
-  set(FallingSnow,v7&&(b[10]&1));set(SnowShake,!v7||(b[10]&2));
+  set(FallingSnow,v7&&(b[10]&1));set(SnowShake,!v7||(b[10]&2));set(SnowMelt,v7&&(b[10]&4));
   boopThreshold=v6&&b[9]<BoopThresholdCount?b[9]:2;
   if(b[3]=='4'||current) {
     brightness=b[6]<5?b[6]:2; font=b[7]<3?b[7]:0; fan=b[8]<3?b[8]:0;
   }
+  snowMeltSpeed=v9&&b[12]>=1&&b[12]<=200?b[12]:100;
   deriveWifi(); return true;
 }
-std::array<uint8_t,12> Settings::encode() const {
-  return {{'P','F','S','7',uint8_t(flags),uint8_t(flags>>8),brightness,font,fan,boopThreshold,uint8_t(flags>>16),uint8_t(flags>>24)}};
+std::array<uint8_t,13> Settings::encode() const {
+  return {{'P','F','S','9',uint8_t(flags),uint8_t(flags>>8),brightness,font,fan,boopThreshold,uint8_t(flags>>16),uint8_t(flags>>24),snowMeltSpeed}};
 }
 int BoopTracker::update(int value,bool valid,uint32_t now,bool freeze,int margin) {
   auto trim=[&] {while(!samples.empty() && uint32_t(now-samples.front().first)>1000) samples.pop_front();};

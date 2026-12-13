@@ -9,17 +9,43 @@
 using namespace proto;
 
 void settingsTests(){
-  for(int mask=0;mask<8;++mask){
-    Settings s;s.set(Accel,mask&1);s.set(FallingSnow,mask&2);s.set(SnowShake,mask&4);
+  for(int mask=0;mask<16;++mask){
+    Settings s;s.set(Accel,mask&1);s.set(FallingSnow,mask&2);s.set(SnowShake,mask&4);s.set(SnowMelt,mask&8);
     auto bytes=s.encode();Settings loaded;assert(loaded.import(bytes.data(),bytes.size()));
-    assert(loaded.get(Accel)==bool(mask&1)&&loaded.get(FallingSnow)==bool(mask&2)&&loaded.get(SnowShake)==bool(mask&4));
+    assert(loaded.get(Accel)==bool(mask&1)&&loaded.get(FallingSnow)==bool(mask&2)&&loaded.get(SnowShake)==bool(mask&4)&&loaded.get(SnowMelt)==bool(mask&8));
   }
+  Settings speedSetting;
+  for(int percent:{1,10,50,100,150,200}){
+    speedSetting.snowMeltSpeed=percent;auto bytes=speedSetting.encode();Settings loaded;
+    assert(loaded.import(bytes.data(),bytes.size())&&loaded.snowMeltSpeed==percent);
+    bytes[12]=0;assert(loaded.import(bytes.data(),bytes.size())&&loaded.snowMeltSpeed==100);
+    bytes[3]='8';assert(loaded.import(bytes.data(),13)&&loaded.snowMeltSpeed==100);
+    bytes[3]='7';assert(loaded.import(bytes.data(),12)&&loaded.snowMeltSpeed==100);
+  }
+  Sample still;
+  // Repeated grow/thaw cycles reach eight rows and stop thawing at two.
+  for(int speed:{1,100,200}){
+    SnowOverlay cycle;bool wasThawing=false;int completed=0;
+    for(int i=0;i<20000;++i){
+      int previousDepth=cycle.depth();
+      cycle.update(still,true,false,true,speed);
+      assert(cycle.depth()<=8);
+      if(!wasThawing&&cycle.thawing())assert(previousDepth==8);
+      if(wasThawing&&!cycle.thawing()){assert(cycle.depth()<=2);++completed;}
+      wasThawing=cycle.thawing();
+    }
+    assert(completed>=2);
+  }
+  SnowOverlay fastMelt,slowMelt;
+  for(int i=0;i<30000;++i){fastMelt.update(still,true,false);slowMelt.update(still,true,false);}
+  for(int i=0;i<100;++i){fastMelt.update(still,true,false,true,200);slowMelt.update(still,true,false,true,1);}
+  assert(fastMelt.settled()<slowMelt.settled()-100);
   SnowOverlay snow;Sample motion;
   for(int i=0;i<1000;++i)snow.update(motion,true,true);
   assert(snow.settled()>0);
   motion.motionValid=true;snow.update(motion,true,true);
   int beforeShake=snow.settled();
-  motion.dx=12;snow.update(motion,true,true);
+  motion.dx=4;snow.update(motion,true,true);
   assert(snow.settled()>beforeShake-10); // No instantaneous full clear.
   for(int i=0;i<30;++i)snow.update(motion,true,true);
   assert(snow.settled()>beforeShake/2&&snow.settled()<beforeShake-20);
@@ -41,10 +67,40 @@ void settingsTests(){
   for(int i=1;i<=128*32;++i)assert(snowFrame[i]==0xffff);
   snow.update(motion,false,true);assert(snow.settled()==0);
 
+  // Switching a full bank to melt mode melts gradually instead of instantly clearing.
+  for(int i=0;i<30000;++i)snow.update(motion,true,false);
+  int bank=snow.settled();
+  snow.update(motion,true,false,true);assert(snow.settled()>=bank-10);
+  for(int i=0;i<120000;++i){
+    int previous=snow.settled();snow.update(motion,true,false,true);
+    assert(snow.settled()<=previous+48&&snow.settled()>=previous-10);
+
+  }
+  assert(snow.settled()>0&&snow.settled()<=128*8);
+  // Producer detected a brief shake, but animation only received the final resting sample.
+  SnowOverlay latched;Sample resting;
+  for(int i=0;i<1000;++i)latched.update(resting,true,true);
+  resting.motionValid=true;latched.update(resting,true,true);
+  int beforeEvent=latched.settled();++resting.shakeCount;
+  for(int i=0;i<30;++i)latched.update(resting,true,true);
+  assert(latched.settled()<beforeEvent-20);
+  std::array<uint16_t,128*32> meltFrame{};
+  snow.draw(meltFrame.data(),0xffff);
+  bool visible=false;
+  for(auto pixel:meltFrame)visible|=pixel!=0;
+  assert(visible);
+  // Fresh snowfall in melt mode must land and persist, even at minimum speed.
+  SnowOverlay freshMelt;
+  for(int i=0;i<2000;++i)freshMelt.update(still,true,false,true,1);
+  assert(freshMelt.settled()>0&&freshMelt.settled()<=128*8);
+  int landed=freshMelt.settled();
+  freshMelt.update(still,true,false,true,1);
+  assert(freshMelt.settled()>=landed-3);
+
   Settings effects;assert(effects.get(WhiskerWind)&&effects.get(NoseBreathing));
   effects.set(WhiskerWind,false);effects.set(NoseBreathing,false);
   auto disabled=effects.encode();Settings reloaded;
-  assert(disabled[3]=='7'&&reloaded.import(disabled.data(),disabled.size()));
+  assert(disabled[3]=='9'&&reloaded.import(disabled.data(),disabled.size()));
   assert(!reloaded.get(WhiskerWind)&&!reloaded.get(NoseBreathing));
   effects.set(WhiskerWind,true);auto mixed=effects.encode();
   assert(reloaded.import(mixed.data(),mixed.size()));

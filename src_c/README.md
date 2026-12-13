@@ -550,5 +550,16 @@ continue normally; disable Snow Shake to stop pending shedding.
 `Accelerometer` controls face movement independently: either function, both,
 or neither can be enabled. Snow clearing still reads the sensor when face
 movement is off. Turning snow off clears the overlay. These switches persist
-in PFS7; older settings migrate with snow off and shake clearing enabled.
-The shake threshold (8 m/s? between samples) needs confirmation on hardware.
+in PFS9 (previously PFS7/PFS8); records before PFS7 migrate with snow off
+and shake clearing enabled.
+The shake threshold is 3 m/s? between sensor samples; shake events are latched
+before publication to the animation task so overwritten snapshots cannot lose them.
+LIS3DH probes both supported addresses and uses a 4 g range. Sensitivity needs hardware confirmation.
+Enable `Snow Melt` for a repeating grow/thaw cycle. Snow grows to the 8-row
+boundary, then melts faster until no bank column exceeds the bottom two rows.
+Growth then resumes. During thawing, incoming flakes can only refill the bottom
+two rows, so snowfall cannot keep the bank stuck above the stop threshold.
+Existing taller banks also thaw gradually. There is no sinusoidal modulation.
+`Melt Speed` uses a web slider from 1 to 200% (default 100%) to control the
+thaw phase: 40.8..200 bank pixels/s, 120 pixels/s at 100%. The value saves on
+release and persists in PFS9. On OLED, Select cycles through the speed presets.

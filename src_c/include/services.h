@@ -28,6 +28,9 @@ class Sensors {
   Adafruit_LIS3DH lis;
   bool micReady=false,proxReady=false,accReady=false;
   uint8_t accAddress=0;
+  uint32_t shakeCount=0,shakeAt=0;
+  std::array<float,3> accPrevious{};
+  bool accTracking=false;
   int micCount=0,accCount=0;
   double micSum=0;
   float micBase=0;

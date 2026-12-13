@@ -191,6 +191,12 @@ void setSetting(int index){
   if(index==1){settings.brightness=(settings.brightness+1)%5;}
   else if(index==2){settings.font=(settings.font+1)%3;oled.font(settings.font);}
   else if(index==3){settings.fan=(settings.fan+1)%3;applyFan();}
+  else if(index==SnowMeltSpeedSetting){
+    const uint8_t speeds[]={1,10,25,50,75,100,150,200};
+    uint8_t next=speeds[0];
+    for(auto speed:speeds)if(speed>settings.snowMeltSpeed){next=speed;break;}
+    settings.snowMeltSpeed=next;
+  }
   else if(index==BoopThresholdSetting){settings.boopThreshold=(settings.boopThreshold+1)%BoopThresholdCount;}
   else if(index==5){if(sensors.usesTof()){sensors.calibrateTof();samples.proxValid=false;return;}tracker.calibrate(samples.proximity,samples.proxValid,BoopThresholds[settings.boopThreshold]);return;}
   else if(SettingFlags[index]>=0){Flag f=Flag(SettingFlags[index]);bool enabled=!settings.get(f);
@@ -226,6 +232,15 @@ void replySpeak(){
 void setupRoutes(){
   web.on("/",HTTP_GET,[]{File f=LittleFS.open("/static/portal.html","r");if(f)web.streamFile(f,"text/html");
     else web.send(200,"text/html","<!doctype html><h1>Menu UI unavailable</h1><p>Missing /static/index.html</p>");});
+  web.on("/api/snow/melt-speed",HTTP_POST,[]{
+    String text=web.arg("percent");text.trim();char* end=nullptr;
+    long percent=strtol(text.c_str(),&end,10);
+    if(!web.hasArg("percent")||text.isEmpty()||!end||*end||percent<1||percent>200){
+      web.send(400,"application/json","{\"ok\":false,\"error\":\"Rychlost musi byt 1 az 200 procent.\"}");return;
+    }
+    settings.snowMeltSpeed=uint8_t(percent);config.save(settings);
+    animation.publish(animationInput());replyMenu();
+  });
   web.on("/api/speak",HTTP_GET,replySpeak);
   web.on("/api/speak",HTTP_POST,[]{
     SpeakSettings candidate=settings.speak;
@@ -264,6 +279,12 @@ void setupRoutes(){
   web.on("/api/action/down",HTTP_GET,[]{routeAction(Action::Down);});
   web.on("/api/action/ok",HTTP_GET,[]{routeAction(Action::Ok);});
   web.on("/api/action/back",HTTP_GET,[]{routeAction(Action::Back);});
+  web.on("/api/motion",HTTP_GET,[]{
+    JsonDocument doc;doc["valid"]=samples.motionValid;doc["x"]=samples.dx;
+    doc["y"]=samples.dy;doc["z"]=samples.dz;doc["shakes"]=samples.shakeCount;
+    doc["age_ms"]=uint32_t(millis()-sampledAt);
+    web.send(200,"application/json",json(doc));
+  });
   web.on("/api/perf",HTTP_GET,[]{addTaskMetrics(perf.snapshot);web.send(200,"application/json",json(perf.snapshot));});
   web.on("/api/time",HTTP_GET,[]{
     const char* names[]={"year","month","day","hour","minute","second"};int v[6]{};bool valid=true;
@@ -280,7 +301,8 @@ void updateDebug(){
   debug.clear();
   debug.push_back(String("IP: ")+(WiFi.status()==WL_CONNECTED?WiFi.localIP().toString():(WiFi.getMode()&WIFI_AP)?WiFi.softAPIP().toString():String("--")));
   debug.push_back(String("WiFi: ")+(broadcastRetry?"AP retry":stationPending?"connecting":settings.get(WifiBroadcast)?"Broadcast":WiFi.status()==WL_CONNECTED?"connected":"fallback"));
-  debug.push_back(samples.motionValid?String("Acc: ")+String(samples.dx,2)+","+String(samples.dy,2):String("Acc: --"));
+  debug.push_back(samples.motionValid?String("Acc: ")+String(samples.dx,2)+","+String(samples.dy,2)+","+String(samples.dz,2):String("Acc: --"));
+  debug.push_back(String("Shakes: ")+samples.shakeCount);
   debug.push_back(samples.micValid?String("Mic: ")+String(samples.mic,2):String("Mic: --"));
   debug.push_back(String(sensors.boopName())+": "+(sensors.usesTof()?String(sensors.distanceMm())+" mm":samples.proxValid?String(samples.proximity):String("--")));
   debug.push_back(sensors.usesTof()?(sensors.tofCalibrated()?String("Boop <= ")+sensors.tofTriggerMm(settings.boopThreshold)+" mm":String("ToF calibrating")):String("Boop T: ")+tracker.threshold+(tracker.ready()?"":" (calibrating)"));

@@ -9,19 +9,25 @@ class SnowOverlay {
   std::array<Flake,48> flakes{};
   std::array<uint8_t,128> height{};
   uint32_t randomState=0x5a17;
-  uint32_t tick=0;
+  uint32_t tick=0,lastShakeCount=0;
   int cooldown=0, shedding=0;
-  bool tracking=false;
+  bool tracking=false,fastMelting=false;
   float lastX=0,lastY=0,lastZ=0;
+  float meltBudget=0;
   uint32_t random(){randomState^=randomState<<13;randomState^=randomState>>17;randomState^=randomState<<5;return randomState;}
  public:
+  int depth()const{return *std::max_element(height.begin(),height.end());}
+  bool thawing()const{return fastMelting;}
   int settled()const{int n=0;for(auto h:height)n+=h;return n;}
-  void update(const Sample& sample,bool enabled,bool shake){
+  void update(const Sample& sample,bool enabled,bool shake,bool melt=false,uint8_t speedPercent=100){
+    if(!melt||!enabled){fastMelting=false;meltBudget=0;}
+    bool shakeEvent=sample.shakeCount!=lastShakeCount;
+    lastShakeCount=sample.shakeCount;
     if(!enabled){height.fill(0);for(auto& f:flakes)f.y=-1;tracking=false;cooldown=0;shedding=0;return;}
     if(cooldown)--cooldown;
     if(shake&&sample.motionValid){
       float dx=sample.dx-lastX,dy=sample.dy-lastY,dz=sample.dz-lastZ;
-      if(tracking&&!cooldown&&dx*dx+dy*dy+dz*dz>64){
+      if(!cooldown&&(shakeEvent||(tracking&&dx*dx+dy*dy+dz*dz>9))){
         // Queue only a quarter of the bank; continued shaking cannot stack
         // an instantaneous full clear. Remove small patches over time below.
         shedding=std::max(shedding,(settled()+3)/4);cooldown=30;
@@ -30,6 +36,25 @@ class SnowOverlay {
     }else tracking=false;
     if(!shake)shedding=0;
     ++tick;
+    // Hysteresis: grow to eight rows, then melt down to two before growing again.
+    if(melt&&!fastMelting&&depth()>=8)fastMelting=true;
+    bool thawingThisTick=melt&&fastMelting;
+    if(thawingThisTick){
+      float rate=40.f+.8f*std::max(1,std::min(200,int(speedPercent)));
+      meltBudget+=rate*.05f;
+      int remaining=int(meltBudget);meltBudget-=remaining;
+      while(remaining>0){
+        int start=random()%128,col=-1;
+        for(int step=0;step<128;++step){
+          int candidate=(start+step)%128;
+          if(height[candidate]>2){col=candidate;break;}
+        }
+        if(col<0){fastMelting=false;meltBudget=0;break;}
+        --height[col];--remaining;
+      }
+      if(depth()<=2){fastMelting=false;meltBudget=0;}
+    }
+
     if(shedding&&tick%2==0){
       // Every 100 ms loosen one short patch on each panel.
       for(int side=0;side<2&&shedding;++side){
@@ -53,7 +78,8 @@ class SnowOverlay {
         // Let flakes slide to a lower neighbouring column for a soft snow bank.
         for(int nx=std::max(left,f.x-1);nx<=std::min(left+63,f.x+1);++nx)
           if(height[nx]<height[col])col=nx;
-        if(height[col]<32)++height[col];
+        // Melt mode retains a shallow bank instead of deleting incoming flakes.
+        if(height[col]<(melt?(thawingThisTick?2:8):32))++height[col];
         f.y=-1;
       }
     }

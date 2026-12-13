@@ -272,6 +272,28 @@
         text.textContent = item.label || "";
 
         label.append(marker, text);
+        if (item.control === "range") {
+          row.style.gridColumn = "1 / -1";
+          const content = document.createElement("div");
+          content.className = "menu-choice";
+          const slider = document.createElement("input");
+          slider.type = "range"; slider.min = item.min; slider.max = item.max;
+          slider.step = item.step; slider.value = item.value;
+          slider.id = "snow-melt-speed";
+          slider.style.cssText = "flex:1;min-width:80px;max-width:320px";
+          slider.setAttribute("aria-label", "Rychlost tani snehu v procentech");
+          const value = document.createElement("output");
+          value.className = "value"; value.htmlFor = slider.id;
+          value.textContent = slider.value + " %";
+          slider.addEventListener("input", () => { value.textContent = slider.value + " %"; });
+          slider.addEventListener("change", () => {
+            requestMenu("/api/snow/melt-speed", {method:"POST",
+              body:new URLSearchParams({percent:slider.value})});
+          });
+          content.append(label, slider, value);
+          row.appendChild(content); menuNode.appendChild(row);
+          continue;
+        }
         const content = snapshot.list_active ? document.createElement("button") : document.createElement("div");
         if (snapshot.list_active) {
           content.type = "button"; content.className = "menu-choice";

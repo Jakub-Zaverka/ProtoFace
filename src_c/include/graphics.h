@@ -58,7 +58,7 @@ class Graphics {
   bool begin(const Settings&);
   void end();
   void motion(const Sample&,bool enabled,bool fullscreen);
-  void weather(const Sample& sample,const Settings& settings){snow.update(sample,settings.get(FallingSnow),settings.get(SnowShake));}
+  void weather(const Sample& sample,const Settings& settings){snow.update(sample,settings.get(FallingSnow),settings.get(SnowShake),settings.get(SnowMelt),settings.snowMeltSpeed);}
   void render(const Face&,const Settings&,uint32_t now,const String& clock,bool logicalTick=true);
   bool ready()const{return bool(matrix);}
   void finishTransitions(){menuTransition.active=false;menuMoves.clear();for(auto& layer:layers){layer.morph={};layer.shown=Asset::None;layer.lastFrame=-1;}}

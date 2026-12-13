@@ -23,12 +23,12 @@ void Config::load(Settings& s){
     }else{int hash=value.indexOf('#');if(hash>=0)value=value.substring(0,hash);value.trim();}
     values[key]=value;
   }
-  for(int i=0;i<18;i++)if(i!=Wifi&&values.count(FlagKeys[i]))s.set(Flag(i),get(FlagKeys[i])=="true");
+  for(size_t i=0;i<sizeof(FlagKeys)/sizeof(FlagKeys[0]);i++)if(i!=Wifi&&values.count(FlagKeys[i]))s.set(Flag(i),get(FlagKeys[i])=="true");
   if(values.count("SSD1306_ON"))s.oled=get("SSD1306_ON")=="true";
   Preferences prefs;
   bool saved=false;
   if(prefs.begin("protoface",true)){
-    uint8_t b[12];size_t n=prefs.getBytesLength("pfs");
+    uint8_t b[13];size_t n=prefs.getBytesLength("pfs");
     if(n<=sizeof(b)&&n>=5){prefs.getBytes("pfs",b,n);saved=s.import(b,n);}
     JsonDocument doc;
     if(!deserializeJson(doc,prefs.getString("speak",""))){
@@ -43,7 +43,7 @@ void Config::load(Settings& s){
     prefs.end();
   }
   // Optional one-time export from CircuitPython NVM. Never overwrite a newer NVS record.
-  if(!saved){File legacy=LittleFS.open("/runtime.pfs","r");uint8_t b[12];
+  if(!saved){File legacy=LittleFS.open("/runtime.pfs","r");uint8_t b[13];
     if(legacy){size_t n=legacy.read(b,sizeof(b));if(s.import(b,n))save(s);}}
   s.deriveWifi();
 }
@@ -62,7 +62,7 @@ bool ack(uint8_t a){Wire.beginTransmission(a);return Wire.endTransmission()==0;}
 float round2(float x){return std::round(x*100)/100;}
 }
 Sample Sensors::read(const Settings& s,uint32_t now){
-  Sample out;
+  Sample out;out.shakeCount=shakeCount;
   if(!s.get(Mic)){micReady=false;micCount=0;micSum=0;}
   else{
     if(!micReady&&!before(now,micRetry)){
@@ -136,11 +136,15 @@ Sample Sensors::read(const Settings& s,uint32_t now){
       }
     }
   }
-  if(!s.get(Accel)&&!(s.get(FallingSnow)&&s.get(SnowShake))){accReady=false;accCount=0;accSum={};}
+  if(!s.get(Accel)&&!(s.get(FallingSnow)&&s.get(SnowShake))){accReady=false;accCount=0;accSum={};accTracking=false;}
   else{
     if(!accReady&&!before(now,accRetry)){
-      accAddress=ack(0x19)?0x19:0x18;accReady=lis.begin(accAddress);accRetry=now+1000;accCount=0;accSum={};
-      if(accReady)lis.setRange(LIS3DH_RANGE_2_G);
+      accRetry=now+1000;accCount=0;accSum={};accTracking=false;
+      for(uint8_t address:{uint8_t(0x19),uint8_t(0x18)}){
+        if(ack(address)&&lis.begin(address)){accAddress=address;accReady=true;break;}
+      }
+      if(accReady){lis.setRange(LIS3DH_RANGE_4_G);Serial.printf("LIS3DH ready at 0x%02x\n",accAddress);}
+      else Serial.println("LIS3DH unavailable at 0x19/0x18");
     }
     if(accReady){
       if(!ack(accAddress)){accReady=false;accRetry=now+1000;}
@@ -149,7 +153,13 @@ Sample Sensors::read(const Settings& s,uint32_t now){
         float v[]={event.acceleration.x,event.acceleration.y,event.acceleration.z};
         if(!ack(accAddress)){accReady=false;accRetry=now+1000;}
         else if(accCount<20){for(int i=0;i<3;i++)accSum[i]+=v[i];if(++accCount==20)for(int i=0;i<3;i++)accBase[i]=accSum[i]/20;}
-        else{out.motionValid=true;out.dx=round2(v[0]-accBase[0]);out.dy=round2(v[1]-accBase[1]);out.dz=round2(v[2]-accBase[2]);}
+        else{
+          float change=0;
+          for(int i=0;i<3;++i){float d=v[i]-accPrevious[i];change+=d*d;accPrevious[i]=v[i];}
+          if(accTracking&&change>9&&uint32_t(now-shakeAt)>=300){++shakeCount;shakeAt=now;}
+          accTracking=true;out.shakeCount=shakeCount;
+          out.motionValid=true;out.dx=round2(v[0]-accBase[0]);out.dy=round2(v[1]-accBase[1]);out.dz=round2(v[2]-accBase[2]);
+        }
       }
     }
   }
@@ -177,6 +187,7 @@ void Oled::text(const String& value,int x,int y,int maxWidth){
   }
 }
 String Oled::settingText(int i,const Settings& s)const{
+  if(i==SnowMeltSpeedSetting)return String(s.snowMeltSpeed)+" %";
   if(i==BoopThresholdSetting)return tofMode?String(TofBoopMargins[s.boopThreshold])+" mm":String(BoopThresholds[s.boopThreshold]);
   if(i==1)return String(Brightness[s.brightness],1);
   if(i==2){static const char* labels[]={"1.5x","2x","2.5x"};return labels[s.font];}
@@ -256,6 +267,8 @@ void Oled::snapshot(JsonDocument& doc,Menu& menu,const Settings& s,const String&
     doc["selected_index"]=menu.selected[l];
     for(int i=scroll;i<std::min(n,scroll+rows);i++){JsonObject e=items.add<JsonObject>();e["index"]=i;e["label"]=menu.item(i);e["selected"]=i==menu.selected[l];
       if(l==2&&i!=BackSetting){int f=SettingFlags[i];if(f>=0)e["value"]=s.get(Flag(f));
+        else if(i==SnowMeltSpeedSetting){e["value"]=s.snowMeltSpeed;e["control"]="range";
+          e["min"]=1;e["max"]=200;e["step"]=1;e["unit"]="%";}
         else if(i==BoopThresholdSetting){e["value"]=tofMode?TofBoopMargins[s.boopThreshold]:BoopThresholds[s.boopThreshold];if(tofMode)e["unit"]="mm";}
         else if(i==1)e["value"]=Brightness[s.brightness];else if(i==3)e["value"]=FanPercent[s.fan];
         else if(i==5||i==HwResetSetting)e["value"]=true;else e["value"]=settingText(i,s);
