@@ -72,8 +72,10 @@ bool Graphics::begin(const Settings& s){
   (void)s;end();assets.brightness=1.f;
   // MatrixPortal S3 rev B/C pin map from Adafruit's official simple example.
   static uint8_t rgb[]={42,41,40,38,39,37},addr[]={45,36,48,35};
-  matrix.reset(new Adafruit_Protomatter(128,PanelColorBits,1,rgb,4,addr,2,47,14,true));
+  matrix.reset(new PanelDisplay(PanelAllocatedBits,rgb,addr));
   auto status=matrix->begin();if(status!=PROTOMATTER_OK){assets.error="Protomatter begin failed: "+String(int(status));matrix.reset();return false;}
+  matrix->fillScreen(0);
+  if(!matrix->show(PanelColorBits)){assets.error="Cannot select emote scan depth";matrix.reset();return false;}
   dynamicCanvas.reset(new GFXcanvas16(64,32));
   if(!dynamicCanvas->getBuffer()){assets.error="Cannot allocate dynamic canvases";matrix.reset();return false;}
   for(int a=1;a<=int(Asset::Bsod);a++)if(!assets.image(Asset(a))){matrix.reset();return false;}
@@ -86,7 +88,13 @@ bool Graphics::begin(const Settings& s){
     layers[i].bitmap.height=i==3?32:16;layers[i].bitmap.pixels.resize(layers[i].bitmap.width*layers[i].bitmap.height);}
   snow=SnowOverlay{};x={{1,32,0,0}};y={{0,0,16,0}};phase=cadence=0;menuTransition={};menuMoves.clear();force=true;return true;
 }
-void Graphics::end(){if(matrix){matrix->fillScreen(0);matrix->show();matrix.reset();}dynamicCanvas.reset();for(auto& l:layers)l=Layer{};assets.clear();}
+void Graphics::end(){if(matrix){matrix->fillScreen(0);matrix->show(PanelColorBits);matrix.reset();}dynamicCanvas.reset();for(auto& l:layers)l=Layer{};assets.clear();}
+void Graphics::renderExternal(const uint8_t* pixels,bool rgb888,const Settings& settings){
+  if(!matrix)return;
+  if(rgb888){if(!matrix->show888(pixels,Brightness[settings.brightness],MirrorColorBits))assets.error="Cannot select mirror scan depth";force=true;return;}
+  for(size_t i=0;i<frame.size();++i)frame[i]=scalePanelColor(uint16_t(pixels[i*2])|(uint16_t(pixels[i*2+1])<<8),Brightness[settings.brightness]);
+  if(force||frame!=previous||matrix->depth()!=MirrorColorBits){std::copy(frame.begin(),frame.end(),matrix->getBuffer());if(!matrix->show(MirrorColorBits,true))assets.error="Cannot select mirror scan depth";previous=frame;force=false;}
+}
 void Graphics::motion(const Sample& v,bool enabled,bool fullscreen){
   if(!enabled||fullscreen||!v.motionValid){x={{1,32,0,0}};y={{0,0,16,0}};return;}
   if(std::abs(v.dx)>1||std::abs(v.dy)>1||std::abs(v.dz)>1){
@@ -266,6 +274,6 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
     else menuMoves.clear();
   }
   if(settings.get(FallingSnow))snow.draw(frame.data(),scalePanelColor(0xffff,Brightness[settings.brightness]));
-  if(force||frame!=previous){std::copy(frame.begin(),frame.end(),matrix->getBuffer());matrix->show();previous=frame;force=false;}
+  if(force||frame!=previous||matrix->depth()!=PanelColorBits){std::copy(frame.begin(),frame.end(),matrix->getBuffer());if(!matrix->show(PanelColorBits))assets.error="Cannot select emote scan depth";previous=frame;force=false;}
 }
 }

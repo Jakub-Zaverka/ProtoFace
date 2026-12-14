@@ -2,6 +2,7 @@
 #include "snow.h"
 #include "animation_state.h"
 #include "panels.h"
+#include "panel_rgb888.h"
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -417,10 +418,21 @@ void graphicsMathTests(){
   assert(scalePanelColor(0,1)==0&&scalePanelColor(0xabcd,1)==0xabcd);
   // Model Protomatter's actual bit-plane truncation, not just RGB565 values.
   auto visible=[](uint16_t c,int bits){
-    int r=((c>>11)&31)>>(5-bits),g=((c>>5)&63)>>(6-bits),b=(c&31)>>(5-bits);
+    auto rgb=expand565(c);
+    int r=rgb.r>>(8-bits),g=rgb.g>>(8-bits),b=rgb.b>>(8-bits);
     return (r<<(2*bits))|(g<<bits)|b;
   };
-  static_assert(PanelColorBits==2,"Keep the hardware-tested panel scan depth");
+  static_assert(PanelColorBits>=2&&PanelColorBits<=8,"Supported RGB888 panel depths");
+  auto grayLevels=[&](int bits){
+    int count=0,last=-1;
+    for(int value=0;value<256;++value){
+      int level=visible(scalePanelColor(panelColor(uint8_t(value),uint8_t(value),uint8_t(value),1.f),.3f),bits);
+      if(level!=last){++count;last=level;}
+    }
+    return count;
+  };
+  assert(grayLevels(2)==2&&grayLevels(4)==5);
+  if(PanelColorBits>2)assert(grayLevels(PanelColorBits)>grayLevels(2));
   // Old midpoint crossfade was black on the actual two-plane output.
   assert(visible(scalePanelColor(panelColor(129,126,0,1.f),.3f),2)==0);
   assert(visible(scalePanelColor(rainbowColor(42),.3f),PanelColorBits)!=0);
@@ -453,7 +465,8 @@ void graphicsMathTests(){
     uint16_t c=scalePanelColor(panelColor(255,255,255,step/1600.f),brightness);
     assert(((c>>11)&31)==(c&31));assert(((c>>6)&31)==(c&31));
     // The configured panel bit planes must also remain neutral.
-    int r=((c>>11)&31)>>(5-PanelColorBits),g=((c>>5)&63)>>(6-PanelColorBits),b=(c&31)>>(5-PanelColorBits);
+    auto rgb=expand565(c);
+    int r=rgb.r>>(8-PanelColorBits),g=rgb.g>>(8-PanelColorBits),b=rgb.b>>(8-PanelColorBits);
     assert(r==g&&g==b);
   }
   assert(canonicalColor(0xf800,1)==0xf800);

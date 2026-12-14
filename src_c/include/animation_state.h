@@ -20,6 +20,8 @@ struct AnimationInput {
   char clock[6]={'0','0',':','0','0',0};
 };
 struct AnimationStatus {
+  uint8_t panelBits=0;
+  float panelRefreshHz=0;
   bool ready=false,boopActive=false,fullscreen=false,inputStale=true;
   int core=-1;
   uint32_t updatedAt=0,frames=0,logicalTicks=0,stackFreeBytes=0;

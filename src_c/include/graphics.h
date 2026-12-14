@@ -1,7 +1,7 @@
 #pragma once
 #include "core.h"
 #include "snow.h"
-#include <Adafruit_Protomatter.h>
+#include "panel_display.h"
 #include <FS.h>
 #include <map>
 #include <memory>
@@ -27,7 +27,7 @@ class AssetStore {
 class Graphics {
   AssetStore assets;
   SnowOverlay snow;
-  std::unique_ptr<Adafruit_Protomatter> matrix;
+  std::unique_ptr<PanelDisplay> matrix;
   std::unique_ptr<GFXcanvas16> dynamicCanvas;
   struct Layer {
     Asset shown=Asset::None;
@@ -60,7 +60,10 @@ class Graphics {
   void motion(const Sample&,bool enabled,bool fullscreen);
   void weather(const Sample& sample,const Settings& settings){snow.update(sample,settings.get(FallingSnow),settings.get(SnowShake),settings.get(SnowMelt),settings.snowMeltSpeed);}
   void render(const Face&,const Settings&,uint32_t now,const String& clock,bool logicalTick=true);
-  bool ready()const{return bool(matrix);}
+  void renderExternal(const uint8_t* pixels,bool rgb888,const Settings& settings);
+  bool ready()const{return matrix&&matrix->depth()!=0;}
+  uint8_t depth()const{return matrix?matrix->depth():0;}
+  float refreshHz(){return matrix?matrix->refreshHz():0;}
   void finishTransitions(){menuTransition.active=false;menuMoves.clear();for(auto& layer:layers){layer.morph={};layer.shown=Asset::None;layer.lastFrame=-1;}}
   bool hasMorph(Asset a,Asset b,int width,int height){return bool(assets.morph(a,b,width,height).morph);}
   const String& error()const{return assets.error;}

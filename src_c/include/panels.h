@@ -3,8 +3,19 @@
 
 namespace proto {
 constexpr int PanelWidth=64,PanelHeight=32,PanelCount=2;
-// Keep the panel's original scan timing; higher depth caused purple-line flicker.
-constexpr uint8_t PanelColorBits=2;
+// Keep the hardware-confirmed scan depth for both modes. RGB888 PC frames
+// use spatial dithering; eight-plane scanning refreshes too slowly here.
+#ifndef PROTO_PANEL_COLOR_BITS
+#define PROTO_PANEL_COLOR_BITS 2
+#endif
+#ifndef PROTO_MIRROR_COLOR_BITS
+#define PROTO_MIRROR_COLOR_BITS 2
+#endif
+constexpr uint8_t PanelColorBits=PROTO_PANEL_COLOR_BITS;
+constexpr uint8_t MirrorColorBits=PROTO_MIRROR_COLOR_BITS;
+constexpr uint8_t PanelAllocatedBits=PanelColorBits>MirrorColorBits?PanelColorBits:MirrorColorBits;
+static_assert(PanelColorBits>=2&&PanelColorBits<=8,"Panel depth must be 2..8 bits per channel");
+static_assert(MirrorColorBits>=2&&MirrorColorBits<=8,"Mirror depth must be 2..8 bits per channel");
 // Per-emote Y-axis reflection (horizontal flip on the mirrored panel).
 // Sleep is the menu name for Asset::Night; Asset::Sleep is a regional eye BMP.
 constexpr bool fullscreenFlipY(Asset asset){

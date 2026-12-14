@@ -323,6 +323,23 @@ Rozliseni symetrickeho obliceje a citelnych textovych obrazovek pouziva take
 [MochiiTracer](https://github.com/mochiitheproto/mochiitracer); skutecna
 orientace nasi masky je nastavena podle zde potvrzeneho zapojeni a symptomu.
 
+## Zrcadleni obrazovky PC
+
+Windows aplikace v [`../desktop`](../desktop/README.md) umi posilat monitor nebo vyrez
+pres Wi-Fi do docasneho rezimu zrcadleni. HTTP `/api/mirror` poskytuje stav,
+`/api/mirror/start` a `/api/mirror/stop` ridi relaci; UDP port 4242 prijima RGB565
+i RGB888 snimky 128x32. Nova PC aplikace vyjedna RGB888 (v2, 12288 B/snimek,
+12 UDP casti), starsi RGB565 klient zustava podporovany (v1, 8192 B, 8 casti).
+Podrobnosti jsou v [`../protocol`](../protocol/README.md).
+
+Uloha `proto_mirror` na jadre 0 (priorita 1, stack 4096 B) sklada a kontroluje
+snimky nezavisle na 50ms logic smycce. Pevny assembler drzi rozpracovany obraz,
+fronta delky jedna predava jen posledni kompletni snimek animation uloze.
+Protomatter zustava vyhradne na jadre 1; prepnuti rezimu jej neinicializuje znovu.
+Zrcadleni obchazi emote i prekryvy a respektuje jas a Display OFF.
+Stop, zmena site nebo 1000 ms bez kompletniho snimku obnovi beznou animaci.
+Rezim ani session se neuklada do NVS. Existujici LittleFS obsah neni treba menit.
+
 ## Dve jadra a predavani stavu
 
 Pouziva se primo oficialni ESP-IDF FreeRTOS
@@ -436,15 +453,51 @@ Danger je fullscreen cerveny trojuhelnik se zlutym vykricnikem (logicke RGB 255,
 
 Barvy pouzivaji standardni RGB565; drivejsi G/B swap menil zlutou na fialovou. Sleep hvezdy jsou ciste bile a neutralni odstiny sdileji kvantizaci kanalu pri stmivani, aby nezustaval zeleny dobeh.
 
-HUB75 vystup zachovava puvodni 2 bity na kanal (`PanelColorBits` v
-`include/panels.h`). Pokus s 5 bity na fyzickem panelu zpusobil blikani celym
-displejem a fialove cary, proto byl vracen. Rainbow paleta misto toho
-normalizuje nejsilnejsi kanal na 255 pri zachovani pomeru barev; nasledne se
-jednou aplikuje Brightness. Puvodni paleta pri jasu 0.3 ztracela 174 z 256
-odstinu do cerne (pri 0.4 celkem 66). Host testy overuji, ze nova paleta na
-2bit vystupu nezhasne v zadnem odstinu a stupni jasu. Jas ma pri 2 bitech
-hrube kroky; sousedni nastaveni mohou vypadat shodne. Opravu je nutne
-potvrdit na fyzickem panelu.
+HUB75 vystup pouziva puvodni 2 bity na kanal pro emotes (`PanelColorBits`)
+i pro snimky z PC (`MirrorColorBits` v `include/panels.h`). Osmibitovy scan
+na fyzickych panelech silne vodorovne blikal. Pri minimalnim plane periodu
+488 timer ticku vychazi osm rovin uz bez rezie nejvyse na asi 20 Hz
+(40 MHz / (488 * 255 * 16)); dvoubitovy rezim cili na puvodnich 250 Hz.
+Nejde o FPS zachytavani obrazovky. Skutecnou obnovu meri citac snimku ISR.
+
+PC dale prenasi RGB888 bez mezikroku pres RGB565. Pred dvoubitovym vystupem
+se pouze u PC obrazu aplikuje staticky prostorovy dithering 4x4 po aplikaci
+jasu. Sdileny prah vsech RGB kanalu zachovava neutralni sedou, nema casovou
+fazi a neblika mezi snimky. Jemnejsi odstiny tvori pixelovy vzor; nejde o
+256 fyzickych urovni kazde LED. BMP/MPH emotes zustavaji beze zmeny,
+vcetne puvodni dvoubitove kvantizace, bez ditheringu.
+`GET /api/mirror` hlasi hloubku prenosu jako `panel_bits`, hloubku emotes jako
+`emote_panel_bits` a skutecnou posledni vyrenderovanou hloubku jako
+`active_panel_bits` (0 pri vypnutem displeji). `panel_refresh_hz` meri skutecnou
+obnovu panelu v sekundovych oknech, nikoli FPS site; prvni okno vraci 0.
+`mirror_dithering` hlasi `spatial-4x4`. Podporu v2 hlasi jako `rgb888:true`.
+
+Arduino trida Adafruit_Protomatter omezuje hloubku na 6 rovin. Lokalni adapter
+`PanelDisplay` proto pouziva primo C jadro pripnute knihovny 1.7.1, ktere tento
+limit nema. Vlastni konverze RGB888 plni nakonfigurovane DMA roviny, zachovava
+poradi GPIO masek a je omezena na soucasny MatrixPortal S3 / 128x32 retezec.
+Kontroluje geometrii DMA bufferu a pri cekani na prepnuti bufferu uvolnuje CPU.
+Kopie knihovny v `.pio` se neupravuje. Inicializace i vykreslovani zustavaji
+ve vlastnictvi animation ulohy.
+
+DMA buffery jsou jednou alokovane pro maximum obou hloubek. Prepnuti rezimu
+docasne odpoji timer ISR, vypne LED vystup, pocka na dokonceni LCD_CAM prenosu
+a vycisti oba buffery. Potom zmeni pocet rovin, velikost aktivnich bufferu a
+casovani, resetuje radkove citace a spusti existujici timer. Nevola znovu
+`_PM_begin`, `_PM_resume` ani inicializaci DMA. Emotes se tak skutecne skenuji
+dvema rovinami, nejde pouze o zaokrouhleni barev pri osmibitovem skenovani.
+Ve vychozim nastaveni jsou obe hloubky 2 bity: pri Start/Stop se casovani
+vubec nemeni. PC obraz (i stary RGB565 prenos) pouziva prostorovy dithering,
+po Stop/vypadku se obnovi bezne emotes bez nej.
+
+Drivejsi pokus s 5 bity na fyzickem panelu zpusobil blikani a fialove cary.
+Osmibitova varianta je proto jen experiment po explicitnim prepsani
+`-DPROTO_MIRROR_COLOR_BITS=8` v PlatformIO `build_flags`; na soucasnem
+panelu ji nepouzivejte pro stabilni obraz. Host testy overuji barevne kanaly,
+staticky dithering, monotonicitu odstinu a geometrii bufferu. Stabilitu noveho
+nastaveni je stale treba potvrdit na hardwaru po nahrani.
+Rainbow paleta nadale normalizuje nejsilnejsi kanal na 255 pri zachovani
+pomeru barev a Brightness se aplikuje jen jednou.
 
 Boop Rainbow pouziva vzdy jas 1.0 pro duhove pixely, aby byly pri vsech
 nastavenich Brightness stejne barevne. Po skonceni boopu se pouzije nastaveny

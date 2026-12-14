@@ -1,5 +1,6 @@
 #include "animation.h"
 #include "graphics.h"
+#include "mirror.h"
 #include <LittleFS.h>
 #include <freertos/task.h>
 #include <algorithm>
@@ -15,6 +16,7 @@ namespace {
 // and Protomatter's timer/interrupt allocation on core 1. Never touch from logic.
 Graphics graphics(LittleFS);
 Face face;
+mirror::Frame externalFrame;
 }
 bool AnimationWorker::begin(const AnimationInput& initial){
   if(inputs||outputs)return false;
@@ -36,6 +38,7 @@ void AnimationWorker::run(){
   AnimationInput input;
   xQueueReceive(inputs,&input,portMAX_DELAY);
   bool first=true;
+  bool wasMirroring=false;
   uint32_t displayRevision=input.displayRevision,resetRevision=input.transitionResetRevision;
   Settings applied=input.settings;
   AnimationStatus state;
@@ -70,7 +73,13 @@ void AnimationWorker::run(){
     uint32_t now=millis();
     bool logicalTick=ticks.due(now);
     Sample sample=animationSample(input,now);
-    if(graphics.ready()){
+    bool updated=false;
+    bool mirroring=mirrorService.read(externalFrame,updated);
+    if(wasMirroring&&!mirroring){face=Face{};graphics.finishTransitions();ticks.first=true;}
+    wasMirroring=mirroring;
+    if(graphics.ready()&&mirroring){
+      graphics.renderExternal(externalFrame.data.data(),externalFrame.version==2,input.settings);
+    }else if(graphics.ready()){
       if(logicalTick){
         graphics.weather(sample,input.settings);
         graphics.motion(sample,input.settings.get(Accel),face.regions[3].active);
@@ -87,8 +96,10 @@ void AnimationWorker::run(){
       state.periodMaxMs=periodMax;state.workAvgMs=workTotal/windowFrames;state.workMaxMs=workMax;
       windowFrames=windowPeriods=0;periodTotal=workTotal=0;periodMax=workMax=0;windowStart=now;
     }
-    state.ready=graphics.ready();state.boopActive=state.ready&&face.boopActive();
-    state.fullscreen=state.ready&&face.regions[3].active;
+    state.ready=graphics.ready();state.boopActive=state.ready&&!mirroring&&face.boopActive();
+    state.panelBits=graphics.depth();
+    state.panelRefreshHz=graphics.refreshHz();
+    state.fullscreen=state.ready&&(mirroring||face.regions[3].active);
     state.slots=face.slots.status;
     state.inputStale=uint32_t(now-input.sampledAt)>SensorStaleMs;
     state.core=xPortGetCoreID();state.updatedAt=millis();

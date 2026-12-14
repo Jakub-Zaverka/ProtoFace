@@ -16,6 +16,11 @@ subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-pedanti
                 "-I"+str(root / "include"), str(root / "src/core.cpp"),
                 str(root / "test/test_core.cpp"), "-o", str(binary)], check=True)
 subprocess.run([str(binary)], check=True)
+mirror_binary = out / "test_mirror.exe"
+subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-pedantic",
+                "-I"+str(root / "include"), str(root / "test/test_mirror.cpp"),
+                "-o", str(mirror_binary)], check=True)
+subprocess.run([str(mirror_binary)], check=True)
 files = list((root / "data/transitions").glob("*.mph"))
 assert len(files) == 51
 for path in files:

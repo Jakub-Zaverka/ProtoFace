@@ -1,5 +1,7 @@
 #include "core.h"
 #include "animation.h"
+#include "mirror.h"
+#include "panels.h"
 #include "services.h"
 #include <LittleFS.h>
 #include <WiFi.h>
@@ -108,7 +110,7 @@ void onReceive(const uint8_t*,const uint8_t* data,int len){receiveControl(data,l
 #endif
 void ensureEsp(){if(!espReady){espReady=esp_now_init()==ESP_OK;
   if(espReady)esp_now_register_recv_cb(onReceive);else log("ESP-NOW init failed");}}
-void stopHttp(){if(httpRunning)web.stop();httpRunning=false;MDNS.end();}
+void stopHttp(){mirrorService.stop();if(httpRunning)web.stop();httpRunning=false;MDNS.end();}
 void startHttp(bool station){
   if(station&&MDNS.begin(config.get("DEVICE_HOSTNAME","protogen").c_str()))MDNS.addService("http","tcp",80);
   web.begin();httpRunning=true;
@@ -230,6 +232,35 @@ void replySpeak(){
   web.sendHeader("Cache-Control","no-store");web.send(200,"application/json",json(doc));
 }
 void setupRoutes(){
+  web.on("/api/mirror",HTTP_GET,[]{
+    auto s=mirrorService.status();JsonDocument doc;
+    doc["version"]=1;doc["width"]=128;doc["height"]=32;doc["format"]="rgb565le";
+    doc["panel_bits"]=MirrorColorBits;doc["emote_panel_bits"]=PanelColorBits;doc["active_panel_bits"]=animationStatus.panelBits;
+    doc["panel_refresh_hz"]=animationStatus.panelRefreshHz;doc["mirror_dithering"]="spatial-4x4";
+    doc["rgb888"]=true;
+    doc["port"]=mirror::Port;doc["timeout_ms"]=mirror::TimeoutMs;doc["available"]=s.available;
+    doc["active"]=s.active;doc["streaming"]=s.streaming;doc["session"]=s.session;
+    doc["received"]=s.received;doc["rejected"]=s.rejected;doc["age_ms"]=s.ageMs;
+    web.sendHeader("Cache-Control","no-store");web.send(200,"application/json",json(doc));
+  });
+  web.on("/api/mirror/start",HTTP_POST,[]{
+    String requested=web.hasArg("version")?web.arg("version"):String("1");
+    if(requested!="1"&&requested!="2"){web.send(400,"application/json","{\"error\":\"Unsupported mirror version\"}");return;}
+    int version=requested=="2"?2:1;
+    auto s=mirrorService.status();
+    if(!s.available){web.send(503,"application/json","{\"error\":\"Mirror receiver unavailable\"}");return;}
+    uint32_t session=mirrorService.start(uint32_t(web.client().remoteIP()));
+    if(!session){web.send(409,"application/json","{\"error\":\"Mirror session already active\"}");return;}
+    JsonDocument doc;doc["session"]=session;doc["version"]=version;doc["port"]=mirror::Port;
+    web.send(200,"application/json",json(doc));
+  });
+  web.on("/api/mirror/stop",HTTP_POST,[]{
+    String value=web.arg("session");char* end=nullptr;
+    unsigned long session=strtoul(value.c_str(),&end,10);
+    if(value.isEmpty()||!end||*end||!session){web.send(400,"application/json","{\"error\":\"Invalid session\"}");return;}
+    bool ok=mirrorService.stop(uint32_t(session));
+    web.send(ok?200:409,"application/json",ok?"{\"ok\":true}":"{\"error\":\"Session changed\"}");
+  });
   web.on("/",HTTP_GET,[]{File f=LittleFS.open("/static/portal.html","r");if(f)web.streamFile(f,"text/html");
     else web.send(200,"text/html","<!doctype html><h1>Menu UI unavailable</h1><p>Missing /static/index.html</p>");});
   web.on("/api/snow/melt-speed",HTTP_POST,[]{
@@ -340,12 +371,14 @@ void initializeLogic(){
   if(!oled.begin(settings.oled))log("OLED unavailable: reference UI is disabled");
   oled.font(settings.font);
   controlQueue=xQueueCreate(16,sizeof(Input));
+  // Initialize the network stack before the UDP task opens its socket.
+  setupRoutes();
+  changeNetwork(settings.get(WifiBroadcast)?2:settings.get(WifiConnect)?1:0,false);
+  if(!mirrorService.begin())log("Mirror receiver allocation failed");
   if(!controlQueue||!animation.begin(animationInput())){
     log("Failed to allocate dual-core tasks/queues");
     for(;;)vTaskDelay(pdMS_TO_TICKS(1000));
   }
-  setupRoutes();
-  changeNetwork(settings.get(WifiBroadcast)?2:settings.get(WifiConnect)?1:0,false);
   log("ESP-NOW receiver MAC (STA): "+WiFi.macAddress());
   for(auto key:{"loops","loop_avg_ms","loop_max_ms","work_avg_ms","work_max_ms","load_pct","mem_free","mem_alloc","slowest_section_ms"})perf.snapshot[key]=0;
   perf.snapshot["ok"]=true;perf.snapshot["slowest_section"]="";
