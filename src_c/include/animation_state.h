@@ -1,5 +1,6 @@
 #pragma once
 #include "core.h"
+#include "panel_display.h"
 #include <type_traits>
 
 namespace proto {
@@ -22,6 +23,7 @@ struct AnimationInput {
 struct AnimationStatus {
   uint8_t panelBits=0;
   float panelRefreshHz=0;
+  PanelStats panel;
   bool ready=false,boopActive=false,fullscreen=false,inputStale=true;
   int core=-1;
   uint32_t updatedAt=0,frames=0,logicalTicks=0,stackFreeBytes=0;

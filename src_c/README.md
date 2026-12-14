@@ -45,6 +45,7 @@ primo od vyrobce, nikoliv vlastni alternativy pro HUB75/I2C/sit:
 | Oblast | Knihovna / zdroj |
 |---|---|
 | HUB75 | [Adafruit Protomatter](https://github.com/adafruit/Adafruit_Protomatter) 1.7.1 |
+| HUB75 DMA (experimentalni sestaveni) | [ESP32-HUB75-MatrixPanel-DMA](https://github.com/mrcodetastic/ESP32-HUB75-MatrixPanel-DMA/tree/f17fb7fe9d487e9643f919eb5aeedea8d9d1f8d7) 3.0.14, pripnuty Git commit |
 | OLED | [Adafruit SSD1306](https://github.com/adafruit/Adafruit_SSD1306) 2.5.15, Adafruit GFX |
 | Akcelerometr | [Adafruit LIS3DH](https://github.com/adafruit/Adafruit_LIS3DH) 1.3.0 |
 | ADC mikrofonu | [Adafruit ADS1X15](https://github.com/adafruit/Adafruit_ADS1X15) 2.6.2 |
@@ -77,7 +78,8 @@ a [Arduino variantou](https://github.com/espressif/arduino-esp32/blob/master/var
 src/main.cpp       startup a logic task (core 0), HTTP/ESP-NOW/Wi-Fi, nastaveni
 src/animation.cpp  animation task (core 1), vlastnictvi Face/Graphics a fronty
 src/core.cpp       hardwarove nezavisle menu, boop, emote, perzistencni format
-src/graphics.cpp   BMP/MPH loader, cache, vrstvy, dynamicke obrazky, Protomatter
+src/graphics.cpp   BMP/MPH loader, cache, vrstvy a dynamicke obrazky
+src/panel_*.cpp    spolecne rozhrani, oddelene Protomatter/DMA adaptery a DMA test
 src/services.cpp   senzory, OLED, konfigurace/NVS, hodiny a metriky
 include/           rozhrani, hodnotove snapshoty animation_state.h, puvodni fonty
 data/faces/        kopie puvodnich BMP
@@ -90,6 +92,15 @@ partitions.csv     3 MiB aplikace, 1 MiB LittleFS, zachovana TinyUF2 oblast
 ```
 
 ## Sestaveni
+
+Vychozi prostredi `matrixportal_s3` zachovava Protomatter. Experimentalni
+`matrixportal_s3_dma` pouziva funkce DMA knihovny pro RGB888 pixely a prepnuti
+bufferu; `matrixportal_s3_dma_test` je samostatny test bez Wi-Fi, senzoru a LittleFS.
+Profil 8 bitu / 16 MHz zatim neni fyzicky prijaty. Nastaveni profilu, diagnostika,
+host testy a postup nasazeni/navratu jsou v [DMA migration plan](../docs/dma-migration-plan.md#implementace-a-použití-2026-12-14).
+Skript `deploy_portal_c.ps1` prijima `-Environment` s nazvem prostredi;
+`-FirmwareOnly` zachova LittleFS a pro testovaci prostredi se zapina automaticky.
+Display OFF/ON pouze zmeni obraz a zachova inicializovany ovladac i cache.
 
 Z korene repozitare:
 

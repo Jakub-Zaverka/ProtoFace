@@ -13,7 +13,7 @@
 namespace proto {
 namespace {
 // These objects have exactly one owner: the animation task, including begin/end
-// and Protomatter's timer/interrupt allocation on core 1. Never touch from logic.
+// and the display driver's allocation on core 1. Never touch from logic.
 Graphics graphics(LittleFS);
 Face face;
 mirror::Frame externalFrame;
@@ -44,6 +44,7 @@ void AnimationWorker::run(){
   AnimationStatus state;
   LogicalTick ticks;
   uint32_t windowStart=millis(),lastStart=0,windowFrames=0,windowPeriods=0;
+  uint32_t lastPanelStats=0;
   double periodTotal=0,workTotal=0;
   float periodMax=0,workMax=0;
   for(;;){
@@ -97,8 +98,11 @@ void AnimationWorker::run(){
       windowFrames=windowPeriods=0;periodTotal=workTotal=0;periodMax=workMax=0;windowStart=now;
     }
     state.ready=graphics.ready();state.boopActive=state.ready&&!mirroring&&face.boopActive();
-    state.panelBits=graphics.depth();
-    state.panelRefreshHz=graphics.refreshHz();
+    if(!lastPanelStats||uint32_t(now-lastPanelStats)>=1000){
+      state.panel=graphics.panelStats();lastPanelStats=now;
+    }
+    state.panelBits=state.panel.activeBits;
+    state.panelRefreshHz=state.panel.refreshHz;
     state.fullscreen=state.ready&&(mirroring||face.regions[3].active);
     state.slots=face.slots.status;
     state.inputStale=uint32_t(now-input.sampledAt)>SensorStaleMs;

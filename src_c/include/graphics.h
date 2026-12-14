@@ -2,6 +2,7 @@
 #include "core.h"
 #include "snow.h"
 #include "panel_display.h"
+#include <Adafruit_GFX.h>
 #include <FS.h>
 #include <map>
 #include <memory>
@@ -28,6 +29,9 @@ class Graphics {
   AssetStore assets;
   SnowOverlay snow;
   std::unique_ptr<PanelDisplay> matrix;
+  PanelOutput output;
+  bool startupAttempted=false,loaded=false;
+  PanelMode lastMode=PanelMode::Emote;
   std::unique_ptr<GFXcanvas16> dynamicCanvas;
   struct Layer {
     Asset shown=Asset::None;
@@ -61,9 +65,8 @@ class Graphics {
   void weather(const Sample& sample,const Settings& settings){snow.update(sample,settings.get(FallingSnow),settings.get(SnowShake),settings.get(SnowMelt),settings.snowMeltSpeed);}
   void render(const Face&,const Settings&,uint32_t now,const String& clock,bool logicalTick=true);
   void renderExternal(const uint8_t* pixels,bool rgb888,const Settings& settings);
-  bool ready()const{return matrix&&matrix->depth()!=0;}
-  uint8_t depth()const{return matrix?matrix->depth():0;}
-  float refreshHz(){return matrix?matrix->refreshHz():0;}
+  bool ready()const{return loaded&&output.ready();}
+  PanelStats panelStats(){return matrix?matrix->stats():PanelStats{};}
   void finishTransitions(){menuTransition.active=false;menuMoves.clear();for(auto& layer:layers){layer.morph={};layer.shown=Asset::None;layer.lastFrame=-1;}}
   bool hasMorph(Asset a,Asset b,int width,int height){return bool(assets.morph(a,b,width,height).morph);}
   const String& error()const{return assets.error;}

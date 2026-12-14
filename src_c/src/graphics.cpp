@@ -68,32 +68,42 @@ MorphRef AssetStore::morph(Asset a,Asset b,int width,int height){
 }
 bool Graphics::begin(const Settings& s){
   // Cache full-intensity pixels; runtime brightness is applied to the final frame.
-  // Reinitializing Protomatter on S3 leaks its DMA channel.
-  (void)s;end();assets.brightness=1.f;
-  // MatrixPortal S3 rev B/C pin map from Adafruit's official simple example.
-  static uint8_t rgb[]={42,41,40,38,39,37},addr[]={45,36,48,35};
-  matrix.reset(new PanelDisplay(PanelAllocatedBits,rgb,addr));
-  auto status=matrix->begin();if(status!=PROTOMATTER_OK){assets.error="Protomatter begin failed: "+String(int(status));matrix.reset();return false;}
-  matrix->fillScreen(0);
-  if(!matrix->show(PanelColorBits)){assets.error="Cannot select emote scan depth";matrix.reset();return false;}
+  // Keep the initialized hardware AND caches alive across Display OFF/ON.
+  (void)s;
+  if(startupAttempted){
+    if(!loaded)return false;
+    force=true;finishTransitions();snow=SnowOverlay{};menuTransition={};
+    x={{1,32,0,0}};y={{0,0,16,0}};phase=cadence=0;lastRainbow=false;
+    return output.setEnabled(*matrix,true);
+  }
+  startupAttempted=true;assets.brightness=1.f;
+  matrix=makePanelDisplay();
+  if(!output.setEnabled(*matrix,true)){assets.error=matrix->error();return false;}
+  if(!matrix->blank()){assets.error="Cannot clear panel";end();return false;}
   dynamicCanvas.reset(new GFXcanvas16(64,32));
-  if(!dynamicCanvas->getBuffer()){assets.error="Cannot allocate dynamic canvases";matrix.reset();return false;}
-  for(int a=1;a<=int(Asset::Bsod);a++)if(!assets.image(Asset(a))){matrix.reset();return false;}
+  if(!dynamicCanvas->getBuffer()){assets.error="Cannot allocate dynamic canvases";end();return false;}
+  for(int a=1;a<=int(Asset::Bsod);a++)if(!assets.image(Asset(a))){end();return false;}
   const char* sprites[]={"tear","star_small","star_large","slots_win","slots_spin","slot_lamp",
     "clock_0","clock_1","clock_2","clock_3","clock_4","clock_5","clock_6","clock_7","clock_8","clock_9","clock_10",
     "slot_symbol_0","slot_symbol_1","slot_symbol_2","slot_symbol_3","slot_symbol_4","slot_symbol_5"};
-  for(const char* name:sprites)if(!assets.bitmap(name)){matrix.reset();return false;}
+  for(const char* name:sprites)if(!assets.bitmap(name)){end();return false;}
   for(int i=0;i<256;i++)wheel[i]=rainbowColor(uint8_t(i));
   for(int i=0;i<4;i++){layers[i]=Layer{};layers[i].bitmap.width=i==0||i==1?32:64;
     layers[i].bitmap.height=i==3?32:16;layers[i].bitmap.pixels.resize(layers[i].bitmap.width*layers[i].bitmap.height);}
-  snow=SnowOverlay{};x={{1,32,0,0}};y={{0,0,16,0}};phase=cadence=0;menuTransition={};menuMoves.clear();force=true;return true;
+  snow=SnowOverlay{};x={{1,32,0,0}};y={{0,0,16,0}};phase=cadence=0;menuTransition={};menuMoves.clear();force=true;loaded=true;return true;
 }
-void Graphics::end(){if(matrix){matrix->fillScreen(0);matrix->show(PanelColorBits);matrix.reset();}dynamicCanvas.reset();for(auto& l:layers)l=Layer{};assets.clear();}
+void Graphics::end(){
+  if(matrix&&!output.setEnabled(*matrix,false))assets.error="Cannot blank panel";
+  force=true;
+}
 void Graphics::renderExternal(const uint8_t* pixels,bool rgb888,const Settings& settings){
-  if(!matrix)return;
-  if(rgb888){if(!matrix->show888(pixels,Brightness[settings.brightness],MirrorColorBits))assets.error="Cannot select mirror scan depth";force=true;return;}
+  if(!ready())return;
+  if(rgb888){if(!matrix->present888(pixels,Brightness[settings.brightness]))assets.error="Cannot present RGB888 frame";force=true;lastMode=PanelMode::Mirror;return;}
   for(size_t i=0;i<frame.size();++i)frame[i]=scalePanelColor(uint16_t(pixels[i*2])|(uint16_t(pixels[i*2+1])<<8),Brightness[settings.brightness]);
-  if(force||frame!=previous||matrix->depth()!=MirrorColorBits){std::copy(frame.begin(),frame.end(),matrix->getBuffer());if(!matrix->show(MirrorColorBits,true))assets.error="Cannot select mirror scan depth";previous=frame;force=false;}
+  if(force||frame!=previous||lastMode!=PanelMode::Mirror){
+    if(!matrix->present565(frame.data(),PanelMode::Mirror)){assets.error="Cannot present mirror frame";return;}
+    previous=frame;force=false;lastMode=PanelMode::Mirror;
+  }
 }
 void Graphics::motion(const Sample& v,bool enabled,bool fullscreen){
   if(!enabled||fullscreen||!v.motionValid){x={{1,32,0,0}};y={{0,0,16,0}};return;}
@@ -203,7 +213,7 @@ void Graphics::dynamic(Layer& l,Asset a,const Face& face,const String& clock,uin
     std::copy_n(c.getBuffer()+y*64,l.bitmap.width,l.bitmap.pixels.begin()+y*l.bitmap.width);
 }
 void Graphics::render(const Face& face,const Settings& settings,uint32_t now,const String& clock,bool logicalTick){
-  if(!matrix)return;
+  if(!ready())return;
   // Snapshot the actual displayed pixels, also when interrupting a transition.
   bool menuChanged=menuTransition.select(face.menuEmote,settings.get(SmoothTransitions),now);
   if(menuChanged){
@@ -274,6 +284,9 @@ void Graphics::render(const Face& face,const Settings& settings,uint32_t now,con
     else menuMoves.clear();
   }
   if(settings.get(FallingSnow))snow.draw(frame.data(),scalePanelColor(0xffff,Brightness[settings.brightness]));
-  if(force||frame!=previous||matrix->depth()!=PanelColorBits){std::copy(frame.begin(),frame.end(),matrix->getBuffer());if(!matrix->show(PanelColorBits))assets.error="Cannot select emote scan depth";previous=frame;force=false;}
+  if(force||frame!=previous||lastMode!=PanelMode::Emote){
+    if(!matrix->present565(frame.data(),PanelMode::Emote)){assets.error="Cannot present emote frame";return;}
+    previous=frame;force=false;lastMode=PanelMode::Emote;
+  }
 }
 }

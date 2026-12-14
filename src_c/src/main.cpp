@@ -236,7 +236,20 @@ void setupRoutes(){
     auto s=mirrorService.status();JsonDocument doc;
     doc["version"]=1;doc["width"]=128;doc["height"]=32;doc["format"]="rgb565le";
     doc["panel_bits"]=MirrorColorBits;doc["emote_panel_bits"]=PanelColorBits;doc["active_panel_bits"]=animationStatus.panelBits;
-    doc["panel_refresh_hz"]=animationStatus.panelRefreshHz;doc["mirror_dithering"]="spatial-4x4";
+    doc["panel_refresh_hz"]=animationStatus.panelRefreshHz;doc["mirror_dithering"]=MirrorColorBits<8?"spatial-4x4":"none";
+    const auto& panel=animationStatus.panel;
+    doc["panel_backend"]=panelBackend();doc["panel_configured_bits"]=panel.configuredBits;
+    doc["panel_refresh_source"]=panel.calculated?"calculated":"measured-isr";
+    doc["panel_clock_hz"]=panel.clockHz;doc["panel_clock_phase"]=panel.clockPhase;
+    doc["panel_latch_blanking"]=panel.latchBlanking;
+    doc["display_enabled"]=settings.get(Display);doc["panel_ready"]=animationStatus.ready;
+    doc["panel_error"]=animationStatus.error;
+    auto memory=[&](const char* key,const PanelMemory& m){
+      auto out=doc["panel_memory"][key].to<JsonObject>();
+      out["internal_free"]=m.internalFree;out["psram_free"]=m.psramFree;
+      out["dma_free"]=m.dmaFree;out["dma_largest"]=m.dmaLargest;
+    };
+    memory("before",panel.before);memory("after",panel.after);memory("current",panel.current);
     doc["rgb888"]=true;
     doc["port"]=mirror::Port;doc["timeout_ms"]=mirror::TimeoutMs;doc["available"]=s.available;
     doc["active"]=s.active;doc["streaming"]=s.streaming;doc["session"]=s.session;
@@ -341,6 +354,9 @@ void updateDebug(){
   debug.push_back(String("Loop: ")+String(perf.snapshot["loop_avg_ms"].as<float>(),1)+"/"+String(perf.snapshot["loop_max_ms"].as<float>(),1)+"ms");
   debug.push_back(String("Work: ")+String(perf.snapshot["work_avg_ms"].as<float>(),1)+"ms "+String(perf.snapshot["load_pct"].as<float>(),0)+"%");
   debug.push_back(String("Mem: ")+perf.snapshot["mem_free"].as<unsigned long>()+"B");
+  debug.push_back(String(panelBackend())+" "+animationStatus.panelBits+"b "+String(animationStatus.panelRefreshHz,0)+
+    (animationStatus.panel.calculated?"Hz est":"Hz ISR"));
+  debug.push_back(String("DMA: ")+animationStatus.panel.current.dmaFree+" max "+animationStatus.panel.current.dmaLargest);
   debug.push_back(String("Anim C")+animationStatus.core+": "+String(animationStatus.periodAvgMs,1)+"ms");
 }
 }

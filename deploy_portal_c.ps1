@@ -3,12 +3,15 @@ param(
     [string]$Port,
     [switch]$FirmwareOnly,
     [switch]$Monitor,
-    [switch]$BuildOnly
+    [switch]$BuildOnly,
+    [ValidateSet('matrixportal_s3','matrixportal_s3_dma','matrixportal_s3_dma_test')]
+    [string]$Environment = 'matrixportal_s3'
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $project = Join-Path $PSScriptRoot 'src_c'
+if ($Environment -eq 'matrixportal_s3_dma_test') { $FirmwareOnly = $true }
 $pioCommand = Get-Command pio -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $pioCommand) {
     throw "PlatformIO 'pio' not found in PATH. Open a terminal with PlatformIO installed."
@@ -77,9 +80,10 @@ function Find-Portal {
 }
 
 Write-Host "Project: $project"
-Invoke-Pio -PioArguments @('run', '-d', $project)
+Write-Host "Environment: $Environment"
+Invoke-Pio -PioArguments @('run', '-d', $project, '-e', $Environment)
 if (-not $FirmwareOnly) {
-    Invoke-Pio -PioArguments @('run', '-d', $project, '-t', 'buildfs')
+    Invoke-Pio -PioArguments @('run', '-d', $project, '-e', $Environment, '-t', 'buildfs')
 }
 if ($BuildOnly) {
     Write-Host 'Build completed. Nothing uploaded.' -ForegroundColor Green
@@ -89,19 +93,19 @@ if ($BuildOnly) {
 $board = Find-Portal -RequestedPort $Port
 $identity = Get-SerialIdentity $board
 Write-Host "Uploading firmware via $($board.port). Close other serial monitors."
-Invoke-Pio -PioArguments @('run', '-d', $project, '-t', 'upload', '--upload-port', $board.port)
+Invoke-Pio -PioArguments @('run', '-d', $project, '-e', $Environment, '-t', 'upload', '--upload-port', $board.port)
 
 if (-not $FirmwareOnly) {
     # 1200-baud reset can switch COM7 -> ROM COM4 -> application COM7.
     # Re-enumerate instead of reusing the original port unconditionally.
     Write-Host 'Waiting for the board after firmware upload. Press RESET if needed.'
     $board = Find-Portal -Identity $identity -WaitSeconds 30
-    Invoke-Pio -PioArguments @('run', '-d', $project, '-t', 'uploadfs', '--upload-port', $board.port)
+    Invoke-Pio -PioArguments @('run', '-d', $project, '-e', $Environment, '-t', 'uploadfs', '--upload-port', $board.port)
 }
 
 Write-Host 'Deployment completed. Press RESET if the application does not start.' -ForegroundColor Green
 if ($Monitor) {
     Write-Host 'Waiting for the serial monitor port. Press RESET if needed. Ctrl+C closes the monitor.'
     $board = Find-Portal -Identity $identity -WaitSeconds 30
-    Invoke-Pio -PioArguments @('device', 'monitor', '-d', $project, '--port', $board.port, '--baud', '115200')
+    Invoke-Pio -PioArguments @('device', 'monitor', '-d', $project, '-e', $Environment, '--port', $board.port, '--baud', '115200')
 }
