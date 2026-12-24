@@ -25,7 +25,7 @@ Snímání používá [Windows Graphics Capture](https://learn.microsoft.com/en-
 
 Při minimalizaci nebo zavření okna se přenos zastaví s vysvětlením a MatrixPortal obnoví animace. Okno obnovte nebo vyberte jiné a spusťte přenos znovu. Při nezměněném obsahu se opakuje poslední snímek. Snímání nepřepíná na okolní plochu ani na jiné okno. Windows může sdílené okno zvýraznit rámečkem.
 
-Při Stop či jedné sekundě bez kompletního obrazu se vrátí běžné animace. Jas a Display OFF se ovládají stávajícím menu. Při změně sítě nebo ztrátě relace přenos spusťte znovu; po změně adresy nejprve zvolte Připojit. Podporován je jeden klient současně. Obnovení stavu probíhá po 500 ms mezi snímky, HTTP požadavky mají timeout 3 s.
+Při Stop či jedné sekundě bez kompletního obrazu se vrátí běžné animace. Jas a Display OFF se ovládají stávajícím menu. Při změně sítě nebo ztrátě relace přenos spusťte znovu; po změně adresy nejprve zvolte Připojit. Podporován je jeden klient současně. Obnovení stavu probíhá s odstupem 500 ms, HTTP požadavky mají timeout 3 s. Kontrola stavu probíhá na pozadí a neblokuje UDP obraz; dočasný timeout kontrolního požadavku přenos nezastaví.
 
 ## Omezení
 

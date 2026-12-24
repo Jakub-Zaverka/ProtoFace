@@ -116,4 +116,40 @@ finally { listener.Stop(); }
 }
 await Loopback(false);
 await Loopback(true);
+// Reproduce a status request lasting longer than the firmware's one-second lease.
+// The caller must remain free to send frames, with only one HTTP request in flight.
+var delayedStatus = new TaskCompletionSource<MirrorStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+int statusRequests = 0;
+await using (var poller = new MirrorStatusPoller(token =>
+{
+    statusRequests++;
+    return statusRequests == 1 ? delayedStatus.Task.WaitAsync(token) : Task.FromResult(new MirrorStatus { Active = true, Session = 123 });
+}, CancellationToken.None))
+{
+    var watch = System.Diagnostics.Stopwatch.StartNew();
+    int frameOpportunities = 0;
+    while (watch.Elapsed < TimeSpan.FromSeconds(3.1))
+    {
+        Check(poller.Poll() is null, "pending HTTP does not block the frame loop");
+        frameOpportunities++;
+        await Task.Delay(20);
+    }
+    Check(frameOpportunities >= 50 && statusRequests == 1, "frames continue throughout HTTP timeout without request backlog");
+    delayedStatus.SetException(new TaskCanceledException("HTTP timeout 3s"));
+    for (int i = 0; i < 50 && poller.Error is null; i++)
+    {
+        poller.Poll();
+        await Task.Delay(10);
+    }
+    Check(poller.Poll() is null && poller.Error is not null, "HTTP timeout is diagnostic, not a stream failure");
+    await Task.Delay(550);
+    poller.Poll();
+    Check(poller.Poll() is { Active: true, Session: 123 } && poller.Error is null, "status recovers after timeout");
+}
+using (var cancelled = new CancellationTokenSource())
+{
+    var poller = new MirrorStatusPoller(async token => { await Task.Delay(Timeout.Infinite, token); return new MirrorStatus(); }, cancelled.Token);
+    poller.Poll();
+    await poller.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(1));
+}
 Console.WriteLine("C# mirror tests passed: RGB565/RGB888 shared protocol, all 256 levels, resize, mapping, flips, fit/fill, live HTTP/UDP lifecycle.");

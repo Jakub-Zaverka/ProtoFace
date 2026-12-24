@@ -117,19 +117,20 @@ public partial class MainWindow : Window
             byte[] frame = await Task.Run(() => CaptureFrame(region, windowCapture, options, test, connection.Rgb888, token), token);
             using var pacer = new PacketPacer();
             await connection.StartAsync(token);
-            var clock = Stopwatch.StartNew(); long frames = 0; double lastStatus = 0;
+            await using var statusPoller = new MirrorStatusPoller(connection.StatusAsync, token);
+            var clock = Stopwatch.StartNew(); long frames = 0;
             while (true)
             {
                 token.ThrowIfCancellationRequested(); double start = clock.Elapsed.TotalMilliseconds;
                 await connection.SendAsync(frame, token, pacer.Wait); frames++; ShowPreview(frame);
                 StatusText.Text = test ? "Přenáším testovací obraz L/R." : window is null ? "Zrcadlení monitoru běží." : $"Sdílím okno: {window.Title}";
-                if (start - lastStatus >= 500)
+                if (statusPoller.Poll() is { } state)
                 {
-                    var state = await connection.StatusAsync(token);
                     if (!state.Active || state.Session != connection.Session) throw new IOException("Relace skončila. Připojte zařízení a spusťte přenos znovu.");
                     Metrics.Text = $"Odesláno: {frames} · průměr: {frames / Math.Max(.001, clock.Elapsed.TotalSeconds):F1} FPS\nZařízení: {state.Received} kompletních · odmítnuté pakety: {state.Rejected} · stáří: {state.AgeMs} ms";
-                    lastStatus = clock.Elapsed.TotalMilliseconds;
                 }
+                if (statusPoller.Error is { } statusError)
+                    Metrics.Text = "Kontrola stavu dočasně nedostupná; obraz se odesílá dál. " + statusError;
                 // One frame in flight, no backlog/catch-up after a slow capture or network call.
                 frame = await Task.Run(() => CaptureFrame(region, windowCapture, options, test, connection.Rgb888, token), token);
                 double remaining = 1000.0 / fps - (clock.Elapsed.TotalMilliseconds - start);
