@@ -1,0 +1,26 @@
+HOME_WIFI_SSID = ""
+HOME_WIFI_PASSWORD = ""
+
+BACKUP_WIFI_SSID = ""
+BACKUP_WIFI_PASSWORD = ""
+
+AP_SSID="Alan Protogen"
+AP_PASSWORD=""
+DEVICE_HOSTNAME="protogen"
+
+
+# Face movement and snow clearing are independent.
+ACCELEROMETER_ON = true
+FALLING_SNOW_ON = false
+SNOW_SHAKE_ON = true
+MIC_ON = true
+SMOOTH_SPEAK_ON = false
+SPEAK_OVERRIDE_ON = false
+APDS_ON = true
+BOOP_RAINBOW_ON = true
+RAINBOW_OVERRIDE_ON = false
+SMOOTH_TRANSITIONS_ON = false
+SSD1306_ON = true
+WIFI_CONNECT_ON = false
+WIFI_BROADCAST_ON = true
+VERBOSE = false

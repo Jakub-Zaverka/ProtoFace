@@ -1,0 +1,47 @@
+<Window x:Class="ProtoFace.Mirror.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ProtoFace · Zrcadlení PC" Width="860" Height="810" MinWidth="720" MinHeight="660" Background="#F1F4F8" Closing="OnClosing">
+ <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="24">
+  <TextBlock Text="ProtoFace · Zrcadlení PC" FontSize="26" FontWeight="SemiBold"/>
+  <TextBlock Text="Monitor, výřez nebo okno → Wi-Fi → dva LED panely" Foreground="#536174" Margin="0,5,0,18"/>
+  <StackPanel Orientation="Horizontal">
+   <TextBox x:Name="Address" Width="190" Padding="7" Margin="0,0,8,0" ToolTip="IPv4 adresa MatrixPortalu z OLED"/>
+   <Button x:Name="ConnectButton" Content="Připojit" Click="Connect_Click"/>
+   <Button x:Name="StartButton" Content="Spustit přenos" Click="Start_Click" IsEnabled="False"/>
+   <Button x:Name="StopButton" Content="Zastavit" Click="Stop_Click" IsEnabled="False"/>
+  </StackPanel>
+  <TextBlock x:Name="StatusText" Text="Zadejte IP adresu zařízení a připojte se." TextWrapping="Wrap" Margin="0,10,0,16"/>
+  <StackPanel x:Name="Configuration">
+   <TextBlock Text="Zdroj obrazu" FontWeight="SemiBold"/>
+   <ComboBox x:Name="SourceKind" SelectedIndex="0" SelectionChanged="SourceChanged"><ComboBoxItem Content="Monitor / výřez monitoru"/><ComboBoxItem Content="Konkrétní okno aplikace"/></ComboBox>
+   <StackPanel x:Name="MonitorControls">
+   <ComboBox x:Name="Monitors" SelectionChanged="MonitorChanged"/>
+   <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+    <Button Content="Vybrat výřez myší" Click="Crop_Click"/>
+    <Button Content="Celý monitor" Click="ClearCrop_Click"/>
+    <TextBlock x:Name="CropText" VerticalAlignment="Center"/>
+   </StackPanel>
+   </StackPanel>
+   <StackPanel x:Name="WindowControls" Visibility="Collapsed">
+    <DockPanel><Button Content="Obnovit seznam" Click="RefreshWindows_Click" DockPanel.Dock="Right" Margin="8,4,0,10"/><ComboBox x:Name="WindowsList" DisplayMemberPath="DisplayName" ToolTip="Vyberte otevřené okno, které chcete sdílet"/></DockPanel>
+    <TextBlock Text="Vyberte okno ze seznamu. Překrytí jinými okny nevadí. Při minimalizaci nebo zavření se přenos zastaví." TextWrapping="Wrap" Foreground="#536174" Margin="0,0,0,8"/>
+   </StackPanel>
+   <CheckBox x:Name="TestImage" Content="Testovací obraz L/R a barevné rohy (bez snímání monitoru)"/>
+   <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions>
+    <StackPanel><TextBlock Text="Rozložení"/><ComboBox x:Name="Layout" SelectedIndex="0"><ComboBoxItem Content="Stejný obraz na obou panelech"/><ComboBoxItem Content="Společná plocha 128 × 32"/></ComboBox></StackPanel>
+    <StackPanel Grid.Column="2"><TextBlock Text="Poměr stran"/><ComboBox x:Name="Fit" SelectedIndex="0"><ComboBoxItem Content="Zachovat, černé okraje"/><ComboBoxItem Content="Vyplnit ořezem"/></ComboBox></StackPanel>
+    <StackPanel Grid.Column="4"><TextBlock Text="Cílové FPS"/><ComboBox x:Name="Fps" SelectedIndex="1"><ComboBoxItem Content="10"/><ComboBoxItem Content="20"/><ComboBoxItem Content="30"/></ComboBox></StackPanel>
+   </Grid>
+   <CheckBox x:Name="Swap" Content="Prohodit levý a pravý panel"/>
+   <StackPanel Orientation="Horizontal"><TextBlock Text="Levý panel:" VerticalAlignment="Center" Width="85"/><CheckBox x:Name="LeftX" Content="Převrátit X"/><CheckBox x:Name="LeftY" Content="Převrátit Y"/></StackPanel>
+   <StackPanel Orientation="Horizontal"><TextBlock Text="Pravý panel:" VerticalAlignment="Center" Width="85"/><CheckBox x:Name="RightX" Content="Převrátit X"/><CheckBox x:Name="RightY" Content="Převrátit Y"/></StackPanel>
+  </StackPanel>
+  <TextBlock Text="Náhled fyzických panelů" FontWeight="SemiBold" Margin="0,16,0,8"/>
+  <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <StackPanel><TextBlock Text="LEVÝ · sloupce framebufferu 64–127" Margin="0,0,0,5"/><Border Background="Black" Padding="5"><Image x:Name="LeftPreview" Height="160" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor"/></Border></StackPanel>
+   <StackPanel Grid.Column="2"><TextBlock Text="PRAVÝ · sloupce framebufferu 0–63" Margin="0,0,0,5"/><Border Background="Black" Padding="5"><Image x:Name="RightPreview" Height="160" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor"/></Border></StackPanel>
+  </Grid>
+  <TextBlock Text="Náhled odpovídá přenášenému obrazu; skutečné LED barvy a jas omezuje nastavení firmwaru." Foreground="#536174" TextWrapping="Wrap" Margin="0,7,0,10"/>
+  <TextBlock x:Name="Metrics" Text="Přenos neběží." FontFamily="Consolas" TextWrapping="Wrap"/>
+  <TextBlock Text="PC musí být ve stejné síti jako MatrixPortal nebo připojené k jeho Wi-Fi AP. Při ztrátě obrazu se firmware do 1 s vrátí k animacím." Foreground="#536174" TextWrapping="Wrap" Margin="0,14,0,0"/>
+ </StackPanel></ScrollViewer>
+</Window>
