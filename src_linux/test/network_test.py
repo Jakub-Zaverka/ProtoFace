@@ -5,9 +5,10 @@ import importlib.machinery
 import importlib.util
 from pathlib import Path
 import stat
+import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 path = Path(__file__).resolve().parents[1] / 'packaging/protoface-network'
 loader = importlib.machinery.SourceFileLoader('protoface_network', str(path))
@@ -76,8 +77,10 @@ class Network(unittest.TestCase):
             import gi
             gi.require_version('NM', '1.0')
             from gi.repository import GLib, NM
-        except ImportError:
-            self.skipTest('Optional libnm Python introspection unavailable')
+        except (ImportError, ValueError) as error:
+            # PyGObject may be installed without the separate NM typelib.
+            # require_version raises ValueError for that missing namespace.
+            self.skipTest('Optional libnm Python introspection unavailable: ' + str(error))
         for mode in module.MODES:
             identity, data = module.profile(self.config, mode)
             keyfile = GLib.KeyFile.new()
@@ -87,6 +90,13 @@ class Network(unittest.TestCase):
             expected = self.config['AP_SSID' if mode == 'ap' else 'HOME_WIFI_SSID' if mode == 'station-main' else 'BACKUP_WIFI_SSID']
             self.assertEqual(bytes(connection.get_setting_wireless().get_ssid().get_data()), expected.encode())
             self.assertEqual(connection.get_uuid(), identity)
+
+    def test_missing_nm_typelib_skips_optional_roundtrip(self):
+        gi_without_nm = Mock()
+        gi_without_nm.require_version.side_effect = ValueError('Namespace NM not available')
+        with patch.dict(sys.modules, {'gi': gi_without_nm}):
+            with self.assertRaises(unittest.SkipTest):
+                self.test_nm_keyfiles_roundtrip_with_real_libnm_when_available()
 
     def test_load_flat_toml(self):
         path = Path(self.temp.name) / 'settings.toml'

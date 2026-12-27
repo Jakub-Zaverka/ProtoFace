@@ -25,6 +25,11 @@ trap 'umount "$root/proc"; umount "$root/dev"; umount "$root/work"' EXIT
 # Never let package postinst scripts start daemons in a host-side chroot.
 printf '#!/bin/sh\nexit 101\n' > "$root/usr/sbin/policy-rc.d"
 chmod 755 "$root/usr/sbin/policy-rc.d"
+if [ "${2:-}" = --network-only ]; then
+    chroot "$root" /usr/bin/python3 /work/src_linux/test/network_test.py
+    chroot "$root" /bin/sh -n /work/src_linux/install.sh
+    exit
+fi
 if [ "${2:-}" != --quick ]; then
     chroot "$root" /usr/bin/dpkg --configure -a
     chroot "$root" /bin/sh -ec '

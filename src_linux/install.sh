@@ -9,7 +9,7 @@ case "${1:-}" in ''|--headless) ;; *) echo 'Usage: sudo sh src_linux/install.sh 
 base=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    build-essential cmake ninja-build pkg-config git ca-certificates libgpiod-dev libmicrohttpd-dev python3 \
+    build-essential cmake ninja-build pkg-config git ca-certificates libgpiod-dev libmicrohttpd-dev python3 python3-gi gir1.2-nm-1.0 \
     iproute2 network-manager wpasupplicant dnsmasq-base nftables hostname avahi-daemon tzdata
 cmake -S "$base" -B "$base/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build "$base/build" -j1

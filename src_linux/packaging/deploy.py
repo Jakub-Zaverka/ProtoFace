@@ -23,7 +23,7 @@ BUSY = {'queued', 'activating', 'pending', 'rolling_back', 'rollback_failed'}
 FILES = ('etc/systemd/system/protoface.service', 'etc/default/protoface',
          'etc/protoface/settings.toml', 'var/lib/protoface/pfs', 'var/lib/protoface/speak')
 PACKAGES = ('build-essential', 'cmake', 'ninja-build', 'pkg-config', 'git', 'ca-certificates',
-            'libgpiod-dev', 'libmicrohttpd-dev', 'python3', 'iproute2',
+            'libgpiod-dev', 'libmicrohttpd-dev', 'python3', 'python3-gi', 'gir1.2-nm-1.0', 'iproute2',
             'network-manager', 'wpasupplicant', 'dnsmasq-base', 'nftables', 'hostname', 'avahi-daemon', 'tzdata')
 
 
