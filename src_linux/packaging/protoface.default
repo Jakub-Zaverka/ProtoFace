@@ -1,0 +1,4 @@
+# Keep Imager / NetworkManager Wi-Fi until ProtoFace network settings are ready.
+# For a Pi without any peripherals use PROTOFACE_ARGS="--headless".
+# To enable the menu's Wi-Fi/AP transitions remove --no-network-management.
+PROTOFACE_ARGS="--panel-bits 8 --slowdown 1 --no-network-management"

@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""NetworkManager adapter, asynchronously invoked by ProtoFace as root.
+
+Credentials are read from TOML and written to private runtime keyfiles.
+Existing Imager/user profiles are never deleted or rewritten.
+"""
+import hashlib
+import os
+from pathlib import Path
+import socket
+import re
+import subprocess
+import sys
+import uuid
+
+ROOT = Path('/run/protoface')
+PROFILES = Path('/run/NetworkManager/system-connections')
+MODES = ('ap', 'station-main', 'station-backup')
+
+def load_config(path):
+    # Match the firmware's deliberately small, flat TOML subset.
+    result = {}
+    for line in Path(path).read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        key, value = (part.strip() for part in line.split('=', 1))
+        if value[:1] in ('"', "'"):
+            quote = value[0]
+            end = value.rfind(quote)
+            if end <= 0:
+                continue
+            value = value[1:end]
+        else:
+            value = value.split('#', 1)[0].strip()
+        if '\n' in value or '\r' in value or '\x00' in value:
+            raise ValueError('Invalid configuration string')
+        result[key] = value
+    return result
+
+def command(*args, capture=False, wait=6):
+    # No SSID or credentials in argv; suppress nmcli's diagnostic output.
+    result = subprocess.run(args, check=True, stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, timeout=wait + 1,
+                            env=dict(os.environ, LC_ALL='C'))
+    return result.stdout.decode().strip() if capture else ''
+
+
+def private_file(path, content):
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)
+    with os.fdopen(fd, 'w') as stream:
+        stream.write(content)
+    return path
+
+
+def profile(config, mode):
+    if mode not in MODES:
+        raise ValueError('Unknown network profile')
+    prefix = 'AP_' if mode == 'ap' else 'HOME_WIFI_' if mode == 'station-main' else 'BACKUP_WIFI_'
+    ssid = config.get(prefix + 'SSID', '') or ('Alan-Protogen' if mode == 'ap' else '')
+    password = config.get(prefix + 'PASSWORD', '')
+    if (not 1 <= len(ssid.encode()) <= 32 or any(c in ssid + password for c in ('\n', '\r', '\x00'))
+            or (password and not 8 <= len(password.encode()) <= 63)):
+        raise ValueError('Invalid Wi-Fi settings')
+    identity = str(uuid.uuid5(uuid.NAMESPACE_DNS, 'protoface.' + mode))
+    # Decimal bytes are a supported keyfile SSID representation and preserve
+    # spaces, quotes, semicolons and non-ASCII SSIDs without INI injection.
+    data = '[connection]\nid=protoface-' + mode + '\nuuid=' + identity + '\ntype=wifi\ninterface-name=wlan0\nautoconnect=false\n'
+    data += '\n[wifi]\nmode=' + ('ap' if mode == 'ap' else 'infrastructure')
+    data += '\nssid=' + ''.join(str(v) + ';' for v in ssid.encode()) + '\n'
+    if mode == 'ap':
+        data += 'band=bg\nchannel=1\n'
+    if password:
+        psk = hashlib.pbkdf2_hmac('sha1', password.encode(), ssid.encode(), 4096, 32).hex()
+        data += '\n[wifi-security]\nkey-mgmt=wpa-psk\npsk=' + psk + '\n'
+    data += '\n[ipv4]\nmethod=' + ('shared\naddress1=192.168.4.1/24' if mode == 'ap' else 'auto')
+    data += '\n\n[ipv6]\nmethod=disabled\n'
+    return identity, data
+
+
+def check():
+    identity = (ROOT / 'network.uuid').read_text().strip()
+    status = command('nmcli', '-g', 'GENERAL.STATE,GENERAL.CON-UUID', 'device', 'show', 'wlan0',
+                     capture=True, wait=2).splitlines()
+    if len(status) != 2 or not status[0].startswith('100 ') or status[1] != identity:
+        raise RuntimeError('Expected ProtoFace network is not active')
+
+
+def apply(config, mode):
+    if mode == 'check':
+        check()
+        return
+    if mode not in ('off', *MODES):
+        raise ValueError('Unknown network mode')
+    # Validate completely before changing the current (possibly SSH) connection.
+    if mode != 'off':
+        identity, data = profile(config, mode)
+    hostname = config.get('DEVICE_HOSTNAME', 'protogen')
+    if not re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?', hostname):
+        raise ValueError('Invalid hostname')
+    ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(ROOT, 0o700)
+    if socket.gethostname() != hostname:
+        command('hostname', hostname)
+        command('systemctl', '--no-block', 'try-restart', 'avahi-daemon.service')
+    if mode == 'off':
+        command('nmcli', '--wait', '3', 'device', 'disconnect', 'wlan0', wait=3)
+        (ROOT / 'network.uuid').unlink(missing_ok=True)
+        return
+    path = private_file(PROFILES / ('protoface-' + mode + '.nmconnection'), data)
+    command('nmcli', 'connection', 'load', str(path))
+    # NM keeps other Imager/user profiles intact. This explicit up request
+    # selects our profile; autoconnect=false leaves the two-attempt policy to C++.
+    command('nmcli', '--wait', '10', 'connection', 'up', 'uuid', identity, 'ifname', 'wlan0', wait=10)
+    private_file(ROOT / 'network.uuid', identity + '\n')
+
+
+if __name__ == '__main__':
+    try:
+        if len(sys.argv) != 3 or os.geteuid() != 0:
+            raise ValueError('Root and config/mode arguments required')
+        apply(load_config(sys.argv[1]), sys.argv[2])
+    except Exception:
+        print('ProtoFace NetworkManager transition failed; check settings and wlan0', file=sys.stderr)
+        sys.exit(1)

@@ -3,7 +3,11 @@
 #include <LittleFS.h>
 #include <Preferences.h>
 #include <Wire.h>
+#ifndef PROTO_LINUX
 #include <esp_heap_caps.h>
+#else
+#include <sys/sysinfo.h>
+#endif
 #include <sys/time.h>
 #include <algorithm>
 #include <cmath>
@@ -31,7 +35,8 @@ void Config::load(Settings& s){
     uint8_t b[13];size_t n=prefs.getBytesLength("pfs");
     if(n<=sizeof(b)&&n>=5){prefs.getBytes("pfs",b,n);saved=s.import(b,n);}
     JsonDocument doc;
-    if(!deserializeJson(doc,prefs.getString("speak",""))){
+    auto savedSpeak=prefs.getString("speak","");
+    if(!deserializeJson(doc,savedSpeak.c_str())){
       SpeakSettings candidate;
       bool complete=true;
       for(int i=0;i<SpeakParamCount;i++){
@@ -306,14 +311,23 @@ bool Perf::end(){endSection();++count;workTotal+=work;workMax=std::max(workMax,f
   float avg=periods?loopTotal/periods:0,wavg=workTotal/count;
   snapshot["ok"]=true;snapshot["loops"]=count;snapshot["loop_avg_ms"]=avg;snapshot["loop_max_ms"]=loopMax;
   snapshot["work_avg_ms"]=wavg;snapshot["work_max_ms"]=workMax;snapshot["load_pct"]=avg?std::min(100.f,wavg*100/avg):0;
+#ifdef PROTO_LINUX
+  struct sysinfo info{};sysinfo(&info);
+  size_t free=size_t(info.freeram)*info.mem_unit,total=size_t(info.totalram)*info.mem_unit;
+#else
   size_t free=heap_caps_get_free_size(MALLOC_CAP_8BIT),total=heap_caps_get_total_size(MALLOC_CAP_8BIT);
+#endif
   snapshot["mem_free"]=free;snapshot["mem_alloc"]=total-free;snapshot["slowest_section"]=slowest;snapshot["slowest_section_ms"]=sectionMax;
   count=periods=0;loopTotal=workTotal=0;loopMax=workMax=sectionMax=0;slowest="";return true;
 }
 String clockText(){time_t t=time(nullptr);tm local{};localtime_r(&t,&local);char buffer[6];std::snprintf(buffer,sizeof(buffer),"%02d:%02d",local.tm_hour,local.tm_min);return buffer;}
 bool setLocalTime(int year,int month,int day,int hour,int minute,int second){
   if(year<1970||year>2099||month<1||month>12||day<1||day>31||hour<0||hour>23||minute<0||minute>59||second<0||second>59)return false;
-  tm value{};value.tm_year=year-1900;value.tm_mon=month-1;value.tm_mday=day;value.tm_hour=hour;value.tm_min=minute;value.tm_sec=second;
+  tm value{};
+#ifdef PROTO_LINUX
+  value.tm_isdst=-1;
+#endif
+  value.tm_year=year-1900;value.tm_mon=month-1;value.tm_mday=day;value.tm_hour=hour;value.tm_min=minute;value.tm_sec=second;
   time_t seconds=mktime(&value);if(seconds<0||value.tm_year!=year-1900||value.tm_mon!=month-1||value.tm_mday!=day)return false;
   timeval tv{seconds,0};return settimeofday(&tv,nullptr)==0;
 }

@@ -1,0 +1,22 @@
+[Unit]
+Description=ProtoFace panels, sensors and web
+Wants=NetworkManager.service
+After=network.target NetworkManager.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=exec
+EnvironmentFile=-/etc/default/protoface
+ExecStart=/usr/bin/protoface --assets /usr/share/protoface --network-helper /usr/libexec/protoface-network --config /etc/protoface/settings.toml --state /var/lib/protoface $PROTOFACE_ARGS
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+RuntimeDirectory=protoface
+RuntimeDirectoryMode=0700
+StateDirectory=protoface
+StateDirectoryMode=0700
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

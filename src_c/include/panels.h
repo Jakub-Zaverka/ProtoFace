@@ -10,7 +10,9 @@ constexpr int PanelWidth=64,PanelHeight=32,PanelCount=2;
 #define PROTO_PANEL_COLOR_BITS 2
 #endif
 #ifndef PROTO_MIRROR_COLOR_BITS
-#ifdef PROTO_PANEL_DMA
+#if defined(PROTO_LINUX)
+#define PROTO_MIRROR_COLOR_BITS 8
+#elif defined(PROTO_PANEL_DMA)
 #define PROTO_MIRROR_COLOR_BITS PROTO_DMA_BITS
 #else
 #define PROTO_MIRROR_COLOR_BITS 2

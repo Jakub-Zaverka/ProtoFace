@@ -1,5 +1,9 @@
 # ProtoFace portal - C++
 
+Port pro Raspberry Pi Zero 2 W / Raspberry Pi OS je v [src_linux](../src_linux/README.md).
+Obsahuje nativni CMake build, systemd sluzbu a [zapojeni GPIO](../src_linux/wiring.md).
+Tento PlatformIO projekt zustava urceny pro MatrixPortal S3.
+
 Emotes `Speak` a `Scream` (indexy 19 a 20, za BSOD) simuluji mluveni bez
 mikrofonu. Po otevreni emote je stav READY; dalsi Select / OK zapne animaci,
 opetovny ji zastavi. PREV/NEXT nebo Back ji zastavi a vrati seznam. Ovladaji
