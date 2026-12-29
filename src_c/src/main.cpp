@@ -57,6 +57,14 @@ AnimationInput animationInput(){
   std::snprintf(input.clock,sizeof(input.clock),"%s",clockText().c_str());
   return input;
 }
+
+IPAddress stationIp(){
+  wifi_ap_record_t accessPoint;
+  if(WiFi.status()!=WL_CONNECTED || esp_wifi_sta_get_ap_info(&accessPoint)!=ESP_OK)
+    return IPAddress();
+  return WiFi.localIP();
+}
+
 void addTaskMetrics(JsonDocument& doc){
   // Both this JSON document and the received status copy belong to logic only.
   doc["logic_core"]=xPortGetCoreID();
@@ -64,15 +72,17 @@ void addTaskMetrics(JsonDocument& doc){
   doc["fan_pwm_ready"]=fanPwmReady;
   doc["fan_percent"]=FanPercent[settings.fan];
   JsonObject network=doc["wifi"].to<JsonObject>();
+  const IPAddress ip=stationIp();
+  const bool stationConnected=uint32_t(ip)!=0;
   network["connect_enabled"]=settings.get(WifiConnect);
-  network["station_connected"]=WiFi.status()==WL_CONNECTED;
+  network["station_connected"]=stationConnected;
   network["connecting"]=stationPending;
   network["broadcast_retry"]=broadcastRetry;
   network["http_running"]=httpRunning;
   network["attempt"]=stationAttempts.count;
   network["max_attempts"]=StationAttempts::Limit;
   network["profile"]=settings.get(WifiConnect)?(backupAttempt?"backup":"main"):"";
-  network["ip"]=WiFi.status()==WL_CONNECTED?WiFi.localIP().toString():String("");
+  network["ip"]=stationConnected?ip.toString():String("");
   JsonObject a=doc["animation"].to<JsonObject>();
   a["core"]=animationStatus.core;a["ready"]=animationStatus.ready;
   a["frames"]=animationStatus.frames;a["logical_ticks"]=animationStatus.logicalTicks;
@@ -142,7 +152,10 @@ void beginStation(bool backup){
     if(ssid.isEmpty()){requestBroadcast();return;}
   }
   if(!stationAttempts.start()){requestBroadcast();return;}
-  WiFi.begin(ssid.c_str(),password.c_str());connectAt=millis();stationPending=true;
+  // Arduino can skip esp_wifi_connect() for the same profile when its status is stale.
+  if(WiFi.begin(ssid.c_str(),password.c_str())==WL_CONNECTED && uint32_t(stationIp())==0)
+    esp_wifi_connect();
+  connectAt=millis();stationPending=true;
   log(String("Wi-Fi attempt ")+stationAttempts.count+"/2: "+ssid);
 }
 // Must run outside an active WebServer handler, including network toggle requests.
@@ -169,8 +182,10 @@ void changeNetwork(int mode,bool persist){
 void pollNetwork(){
   if(pendingNetwork>=0){int mode=pendingNetwork;pendingNetwork=-1;changeNetwork(mode,true);}
   if(broadcastRetry&&!before(millis(),broadcastRetryAt))changeNetwork(2,false);
+  if(!settings.get(WifiConnect))return;
+  const bool stationConnected=uint32_t(stationIp())!=0;
   if(stationPending){
-    if(WiFi.status()==WL_CONNECTED){stationPending=false;stationAttempts.reset();startHttp(true);
+    if(stationConnected){stationPending=false;stationAttempts.reset();startHttp(true);
       // ESP32 keeps system time in local wall-clock convention for compatibility
       // with /api/time. Server offset is applied by libc TZ, not by the browser.
       configTime(2*3600,0,"tak.cesnet.cz");
@@ -179,7 +194,8 @@ void pollNetwork(){
       if(stationAttempts.exhausted())requestBroadcast();
       else beginStation(!backupAttempt);
     }
-  }else if(settings.get(WifiConnect)&&WiFi.status()!=WL_CONNECTED){
+  }else if(!stationConnected){
+    log("Wi-Fi station connection lost; reconnecting");
     stopHttp();WiFi.disconnect(false,false);beginStation(false);
   }
 }
@@ -343,8 +359,10 @@ void setupRoutes(){
 }
 void updateDebug(){
   debug.clear();
-  debug.push_back(String("IP: ")+(WiFi.status()==WL_CONNECTED?WiFi.localIP().toString():(WiFi.getMode()&WIFI_AP)?WiFi.softAPIP().toString():String("--")));
-  debug.push_back(String("WiFi: ")+(broadcastRetry?"AP retry":stationPending?"connecting":settings.get(WifiBroadcast)?"Broadcast":WiFi.status()==WL_CONNECTED?"connected":"fallback"));
+  const IPAddress ip=stationIp();
+  const bool stationConnected=uint32_t(ip)!=0;
+  debug.push_back(String("IP: ")+(stationConnected?ip.toString():(WiFi.getMode()&WIFI_AP)?WiFi.softAPIP().toString():String("--")));
+  debug.push_back(String("WiFi: ")+(broadcastRetry?"AP retry":stationPending?"connecting":settings.get(WifiBroadcast)?"Broadcast":stationConnected?"connected":"fallback"));
   debug.push_back(samples.motionValid?String("Acc: ")+String(samples.dx,2)+","+String(samples.dy,2)+","+String(samples.dz,2):String("Acc: --"));
   debug.push_back(String("Shakes: ")+samples.shakeCount);
   debug.push_back(samples.micValid?String("Mic: ")+String(samples.mic,2):String("Mic: --"));
